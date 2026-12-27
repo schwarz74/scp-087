@@ -339,6 +339,16 @@ func _build_gameplay_hud() -> void:
 	_hint_label.add_theme_color_override("font_color", Color(0.75, 0.78, 0.74, 0.70))
 	_gameplay_hud.add_child(_hint_label)
 
+	# Ensure no gameplay HUD widget (especially the center reticle dot) ever swallows mouse input
+	_set_mouse_filter_recursive(_gameplay_hud, Control.MOUSE_FILTER_IGNORE)
+
+
+func _set_mouse_filter_recursive(node: Node, filter: Control.MouseFilter) -> void:
+	if node is Control:
+		(node as Control).mouse_filter = filter
+	for child in node.get_children():
+		_set_mouse_filter_recursive(child, filter)
+
 
 func _build_title_screen() -> void:
 	_title_screen = Control.new()

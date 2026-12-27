@@ -56,6 +56,9 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if state == GameState.PLAYING and event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	if event.is_action_pressed("pause_game"):
 		if state == GameState.PLAYING:
 			_enter_pause()

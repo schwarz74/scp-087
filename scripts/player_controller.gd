@@ -72,7 +72,7 @@ func reset_state(spawn_pos: Vector3, yaw_rad: float = PI) -> void:
 	_apply_flashlight_state()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if not controls_enabled:
 		return
 
@@ -82,6 +82,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch - mm.relative.y * mouse_sensitivity, deg_to_rad(-82.0), deg_to_rad(82.0))
 		_mouse_sway.x = clampf(_mouse_sway.x - mm.relative.x * 0.00055, -0.08, 0.08)
 		_mouse_sway.y = clampf(_mouse_sway.y - mm.relative.y * 0.00055, -0.06, 0.06)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not controls_enabled:
+		return
 
 	if event.is_action_pressed("toggle_flashlight"):
 		if forced_blackout:
