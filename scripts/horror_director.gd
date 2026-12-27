@@ -68,8 +68,8 @@ func restart_from_chase_checkpoint() -> void:
 	_triggered.erase("floor_22_chase")
 	_triggered.erase("floor_26_finale")
 
-	var spawn := stairwell.get_landing_center(21) + Vector3(0.0, 0.15, 0.0)
-	player.reset_state(spawn, 0.0) # Face North toward Flight 21 -> 22
+	var spawn := stairwell.get_landing_center(StairwellBuilder.FLOOR_CHECKPOINT) + Vector3(0.0, 0.15, 0.0)
+	player.reset_state(spawn, 0.0) # Face North toward Flight 41 -> 42
 	player.controls_enabled = true
 	audio.start_ambience()
 	audio.set_walkie_static_enabled(true)
@@ -119,8 +119,8 @@ func _process(delta: float) -> void:
 		deepest_floor = current_floor
 		_on_reached_new_floor(deepest_floor)
 
-	# Safety catch if player somehow falls off the Floor 17 collapsed stair chasm
-	if deepest_floor >= 17 and not _finale_running:
+	# Safety catch if player somehow falls off the collapsed stair chasm
+	if deepest_floor >= StairwellBuilder.FLOOR_CHASM and not _finale_running:
 		if not player.is_on_floor():
 			_floor_17_safety_timer += delta
 			if _floor_17_safety_timer > 1.35:
@@ -143,62 +143,62 @@ func _process(delta: float) -> void:
 		if (looking and _watcher_timer > 0.25) or _watcher_timer > 4.2:
 			_execute_f12_behind_scare()
 
-	# Check proximity to Floor 26 shattered edge for the finale
-	if deepest_floor >= 26 and not _triggered.has("floor_26_finale"):
-		var f26_center := stairwell.get_landing_center(26)
-		if player.global_position.distance_to(f26_center) < 3.0:
+	# Check proximity to Finale shattered edge
+	if deepest_floor >= StairwellBuilder.TOTAL_FLIGHTS and not _triggered.has("floor_26_finale"):
+		var f_end_center := stairwell.get_landing_center(StairwellBuilder.TOTAL_FLIGHTS)
+		if player.global_position.distance_to(f_end_center) < 3.0:
 			_trigger_finale()
 
 
 func _on_reached_new_floor(fl: int) -> void:
 	# Smoothly escalate ambient dread as player descends deeper
 	if not _chase_active:
-		var base_dread := clampf(float(fl) / 24.0 * 0.72, 0.08, 0.75)
+		var base_dread := clampf(float(fl) / float(StairwellBuilder.FLOOR_CHASE_START) * 0.72, 0.08, 0.75)
 		audio.set_dread(base_dread)
 
 	match fl:
-		1:
+		StairwellBuilder.FLOOR_LAMP_DARKNESS:
 			_send_radio("floor_01", "CONTROL", "Wait—your 75-watt lamp isn't penetrating past ten steps. The darkness is absorbing the light. Proceed carefully.", 5.8)
-		2:
+		StairwellBuilder.FLOOR_CRYING_START:
 			audio.set_crying(true, -11.5)
 			await get_tree().create_timer(1.2).timeout
 			if active:
 				audio.trigger_crying_now(-9.5)
 				_send_radio("floor_02", "CONTROL", "D-9914, hold. Do you hear that? Sounds like a child crying... roughly 200 meters down.", 5.8)
-		4:
+		StairwellBuilder.FLOOR_TELEMETRY_FLAT:
 			_send_radio("floor_04", "CONTROL", "Strange. Our acoustic telemetry reads dead flat on our end. Only your headset mic picks up the crying. Keep descending.", 6.0)
-		5:
+		StairwellBuilder.FLOOR_SHAFT_GLIMPSE:
 			_trigger_f5_shaft_glimpse()
-		6:
-			_send_radio("floor_06", "CONTROL", "Landing 06. Check the concrete near the stencil — D-9035 dropped something here.", 5.0)
-		7:
+		StairwellBuilder.FLOOR_NOTE_D9035:
+			_send_radio("floor_06", "CONTROL", "Landing 16. Check the concrete near the stencil — D-9035 dropped something here.", 5.0)
+		StairwellBuilder.FLOOR_FLICKER_DREAD:
 			audio.set_dread(0.42)
 			player.trigger_flicker(1.4)
-		8:
+		StairwellBuilder.FLOOR_FIRST_ENCOUNTER:
 			_setup_f8_first_encounter()
-		10:
+		StairwellBuilder.FLOOR_MARKERS_CORRUPT:
 			stairwell.corrupt_all_player_markers()
 			audio.play_2d("static_burst", &"Radio", -5.0)
 			_send_radio("floor_10", "CONTROL", "D-9914, your placed LED beacons just dropped off our monitor. The walls here are coated in that residue.", 5.8)
-		11:
+		StairwellBuilder.FLOOR_MIMIC_STEPS:
 			_mimic_steps_enabled = true
 			_send_radio("floor_11", "CONTROL", "Did you just stop walking? I heard another set of footsteps behind you...", 5.0)
-		12:
+		StairwellBuilder.FLOOR_D9884_GEAR:
 			_send_radio("floor_12", "CONTROL", "That light on the floor—that's D-9884's floodlight from Exploration III. Inspect it.", 5.5)
-		13:
+		StairwellBuilder.FLOOR_BEHIND_FALLBACK:
 			_mimic_steps_enabled = false
 			if not _triggered.has("f12_scare_done"):
 				_trigger_behind_you_scare()
-		15:
+		StairwellBuilder.FLOOR_REPEAT_ANOMALY:
 			audio.set_crying(false)
 			audio.play_2d("static_burst", &"Radio", -4.0)
 			postfx_pulse.emit(0.45, 0.0, 0.15, 0.55)
-			_send_radio("floor_15", "CONTROL", "Hold on... that wall says 14 again. And the crying just stopped completely. Stay alert.", 5.8)
-		16:
+			_send_radio("floor_15", "CONTROL", "Hold on... that wall says 32 again. And the crying just stopped completely. Stay alert.", 5.8)
+		StairwellBuilder.FLOOR_BLACKOUT_PEEK:
 			_trigger_f16_blackout_railing_peek()
-		17:
+		StairwellBuilder.FLOOR_CHASM:
 			_send_radio("floor_17", "CONTROL", "WATCH YOUR STEP! Part of the stairs ahead is sheared off into the void — hug the outer concrete wall!", 6.2)
-		19:
+		StairwellBuilder.FLOOR_VOICE_ABOVE:
 			audio.play_2d("static_burst", &"Radio", -3.0)
 			postfx_pulse.emit(0.55, 0.12, 0.2, 0.6)
 			_send_radio("floor_19", "CONTROL", "—nine-nine-one-four—[STATIC]—the voice—it's NOT coming from below—it's ABOVE—", 5.5)
@@ -206,9 +206,9 @@ func _on_reached_new_floor(fl: int) -> void:
 			await get_tree().create_timer(2.4).timeout
 			if active:
 				audio.play_3d("abyss_knock", player.global_position + Vector3(0.0, 7.0, 0.0), &"Abyss", -2.0, 1.15)
-		20:
+		StairwellBuilder.FLOOR_CORNER_AMBUSH:
 			_trigger_f20_corner_ambush()
-		22:
+		StairwellBuilder.FLOOR_CHASE_START:
 			_trigger_f22_chase()
 
 
@@ -232,11 +232,12 @@ func _trigger_f5_shaft_glimpse() -> void:
 		return
 	_triggered["f5_glimpse"] = true
 
-	var clang_pos := stairwell.get_landing_center(6) + Vector3(0.0, 1.2, 0.0)
+	var next_landing := StairwellBuilder.FLOOR_SHAFT_GLIMPSE + 1
+	var clang_pos := stairwell.get_landing_center(next_landing) + Vector3(0.0, 1.2, 0.0)
 	audio.play_3d("pipe_clang", clang_pos, &"Abyss", 0.0)
 	player.trigger_flicker(0.9)
-	# Brief ghostly glimpse down on Landing 06
-	entity.manifest_watch(stairwell.get_landing_center(6) + Vector3(0.4, 1.48, 0.0), player, 0.25, 0.95)
+	# Brief ghostly glimpse down on the landing below
+	entity.manifest_watch(stairwell.get_landing_center(next_landing) + Vector3(0.4, 1.48, 0.0), player, 0.25, 0.95)
 	await get_tree().create_timer(0.55).timeout
 	if not active:
 		return
@@ -251,8 +252,8 @@ func _setup_f8_first_encounter() -> void:
 		return
 	_triggered["f8_encounter"] = true
 
-	# Place SCP-087-1 at the bottom of Flight 08 (Landing 09), silently staring UP at the player!
-	var pos := Vector3(-1.55, stairwell.get_landing_y(9) + 1.52, 2.55)
+	# Place SCP-087-1 at the bottom of the even flight (next odd landing), silently staring UP at the player!
+	var pos := Vector3(-1.55, stairwell.get_landing_y(StairwellBuilder.FLOOR_FIRST_ENCOUNTER + 1) + 1.52, 2.55)
 	entity.manifest_watch(pos, player, 0.44, 1.05)
 	audio.set_dread(0.65)
 	_active_watcher = "f8_lunge"
@@ -323,10 +324,10 @@ func _trigger_f16_blackout_railing_peek() -> void:
 	await get_tree().create_timer(0.65).timeout
 	if not active:
 		return
-	audio.play_3d("abyss_knock", stairwell.get_landing_center(16) + Vector3(0.0, -4.0, 0.0), &"Abyss", 2.0)
+	audio.play_3d("abyss_knock", stairwell.get_landing_center(StairwellBuilder.FLOOR_BLACKOUT_PEEK) + Vector3(0.0, -4.0, 0.0), &"Abyss", 2.0)
 
-	# Position SCP-087-1 peeking right over the central shaft railing of Floor 16!
-	var peek_pos := stairwell.get_railing_peek_pos(16)
+	# Position SCP-087-1 peeking right over the central shaft railing!
+	var peek_pos := stairwell.get_railing_peek_pos(StairwellBuilder.FLOOR_BLACKOUT_PEEK)
 	entity.manifest_watch(peek_pos, player, 0.68, 1.05)
 
 	await get_tree().create_timer(2.8).timeout
@@ -371,10 +372,10 @@ func _trigger_f22_chase() -> void:
 	audio.play_2d("static_burst", &"Radio", 0.0)
 	postfx_pulse.emit(0.85, 0.22, 0.20, 1.0)
 	player.trigger_flicker(12.0)
-	_send_radio("floor_22_chase", "CONTROL", "ABORT! ABORT! IT'S COMING DOWN THE SHAFT — WE SEE D-9884'S BEACON AT FLOOR 26 — RUN!!", 6.5)
+	_send_radio("floor_22_chase", "CONTROL", "ABORT! ABORT! IT'S COMING DOWN THE SHAFT — WE SEE D-9884'S BEACON AT FLOOR 46 — RUN!!", 6.5)
 
 	# Spawn SCP-087-1 two floors above and begin relentless pursuit down the stairwell!
-	var start_pos := stairwell.get_landing_center(20) + Vector3(0.0, 1.5, 0.0)
+	var start_pos := stairwell.get_landing_center(StairwellBuilder.FLOOR_CHASE_START - 2) + Vector3(0.0, 1.5, 0.0)
 	entity.start_pursuit(start_pos, player, 2.55)
 	audio.play_jumpscare("screech")
 
@@ -422,10 +423,10 @@ func _trigger_finale() -> void:
 func _recover_from_chasm_fall() -> void:
 	audio.play_2d("static_burst", &"Scares", -2.0)
 	postfx_pulse.emit(0.9, 0.35, 0.4, 0.8)
-	var safe := stairwell.get_landing_center(17) + Vector3(0.0, 0.2, 0.0)
+	var safe := stairwell.get_landing_center(StairwellBuilder.FLOOR_CHASM) + Vector3(0.0, 0.2, 0.0)
 	player.global_position = safe
 	player.velocity = Vector3.ZERO
-	_send_radio("floor_17_fall", "CONTROL", "You nearly went over the ledge! Hug the outer wall to cross Flight 17!", 4.0)
+	_send_radio("floor_17_fall", "CONTROL", "You nearly went over the ledge! Hug the outer wall to cross Flight 37!", 4.0)
 
 
 func _on_player_stepped(world_pos: Vector3, _is_wet: bool) -> void:

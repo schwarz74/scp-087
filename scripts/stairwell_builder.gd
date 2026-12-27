@@ -1,7 +1,30 @@
 class_name StairwellBuilder
 extends Node3D
 
-const TOTAL_FLIGHTS: int = 26
+const TOTAL_FLIGHTS: int = 46
+
+# Curated narrative & anomaly floor indices (preserving even=North / odd=South landing parity)
+const FLOOR_LAMP_DARKNESS: int = 3
+const FLOOR_CRYING_START: int = 6
+const FLOOR_DEAD_LED: int = 9          # Odd (South wall)
+const FLOOR_TELEMETRY_FLAT: int = 12
+const FLOOR_SHAFT_GLIMPSE: int = 14
+const FLOOR_NOTE_D9035: int = 16       # Even (North wall/landing)
+const FLOOR_FLICKER_DREAD: int = 19
+const FLOOR_FIRST_ENCOUNTER: int = 20  # Even (gouged step on Flight 20, entity at bottom / Landing 21)
+const FLOOR_MARKERS_CORRUPT: int = 24  # Even (residue puddle)
+const FLOOR_MIMIC_STEPS: int = 27      # Odd (residue puddle)
+const FLOOR_D9884_GEAR: int = 30       # Even (North landing flashlight & blanket)
+const FLOOR_BEHIND_FALLBACK: int = 31
+const FLOOR_REPEAT_ANOMALY: int = 33   # Odd (stencil anomalously repeats "32")
+const FLOOR_BLACKOUT_PEEK: int = 35
+const FLOOR_CHASM: int = 37            # Odd (collapsed East flight, outer wall ledge)
+const FLOOR_VOICE_ABOVE: int = 39      # Odd (stencil "087")
+const FLOOR_CORNER_AMBUSH: int = 40    # Even (residue puddle)
+const FLOOR_CHECKPOINT: int = 41       # Odd (stencil "??", faces North toward Flight 41->42)
+const FLOOR_CHASE_START: int = 42      # Even (4-flight sprint chase to Floor 46)
+const FLOOR_RUN_STENCIL: int = 44      # Even (stencil "RUN")
+
 const STEPS_PER_FLIGHT: int = 13
 const STEP_RISE: float = 0.22
 const STEP_RUN: float = 0.30
@@ -79,14 +102,14 @@ func _process(delta: float) -> void:
 		if is_instance_valid(entrance_tube_mat):
 			entrance_tube_mat.emission_energy_multiplier = 2.4 * f
 
-	# Dying sputter of D-9884's dropped flashlight on Floor 12
+	# Dying sputter of D-9884's dropped flashlight on FLOOR_D9884_GEAR
 	if is_instance_valid(d9884_flashlight):
 		var s := 0.65 + 0.35 * sin(_flicker_time * 19.0) * cos(_flicker_time * 7.3)
 		if fmod(_flicker_time + 1.1, 2.3) > 2.08:
 			s = 0.05
 		d9884_flashlight.light_energy = 2.4 * clampf(s, 0.05, 1.0)
 
-	# Blinking REC LED on D-9884's camcorder at Floor 26
+	# Blinking REC LED on D-9884's camcorder at Finale landing
 	if is_instance_valid(d9884_camcorder_led):
 		d9884_camcorder_led.light_energy = 1.8 if fmod(_flicker_time, 1.0) < 0.5 else 0.05
 
@@ -233,17 +256,17 @@ func _build_entrance_room() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Concrete Landings (00 .. 26)
+# Concrete Landings (00 .. TOTAL_FLIGHTS)
 # ---------------------------------------------------------------------------
 func _build_landing(k: int) -> void:
 	var y := get_landing_y(k)
 	var is_north := (k % 2 == 0)
 	var z_center := -3.3 if is_north else 3.2
 	var slab_h := 0.34
-	var mat := _floor_dark_mat if k >= 14 else _floor_mat
+	var mat := _floor_dark_mat if k >= FLOOR_MARKERS_CORRUPT else _floor_mat
 
 	if k == TOTAL_FLIGHTS:
-		# Floor 26 Finale: East arrival side is solid; West half is shattered into the pitch-black abyss
+		# Finale Landing: East arrival side is solid; West half is shattered into the pitch-black abyss
 		_add_static_box(Vector3(1.15, y - slab_h * 0.5, z_center), Vector3(3.1, slab_h, LANDING_DEPTH), _floor_dark_mat)
 		_add_static_box(Vector3(-1.55, y - slab_h * 0.5, z_center - 0.65), Vector3(2.3, slab_h, 1.3), _floor_dark_mat)
 		# Jagged broken concrete edge slabs overhanging the abyss
@@ -271,16 +294,16 @@ func _build_landing(k: int) -> void:
 	# Stenciled floor number on the landing wall directly facing the descending player
 	var label_str := "%02d" % k
 	var anomalous := false
-	if k == 15:
-		label_str = "14"
+	if k == FLOOR_REPEAT_ANOMALY:
+		label_str = "%02d" % (FLOOR_REPEAT_ANOMALY - 1)
 		anomalous = true
-	elif k == 19:
+	elif k == FLOOR_VOICE_ABOVE:
 		label_str = "087"
 		anomalous = true
-	elif k == 21:
+	elif k == FLOOR_CHECKPOINT:
 		label_str = "??"
 		anomalous = true
-	elif k == 24:
+	elif k == FLOOR_RUN_STENCIL:
 		label_str = "RUN"
 		anomalous = true
 
@@ -304,7 +327,7 @@ func _build_flight(k: int) -> void:
 	var y_bot := get_landing_y(k + 1)
 	var is_even := (k % 2 == 0)
 	var lane_x := -1.6 if is_even else 1.6
-	var is_chasm_flight := (k == 17)
+	var is_chasm_flight := (k == FLOOR_CHASM)
 
 	# 1. Visual 13 concrete steps
 	for s in range(STEPS_PER_FLIGHT):
@@ -318,7 +341,7 @@ func _build_flight(k: int) -> void:
 		var step_h := STEP_RISE + 0.16
 		var step_y := step_top_y - step_h * 0.5
 
-		# Flight 17 (Exploration III Chasm): inner half of steps 4..8 collapsed into the abyss!
+		# Collapsed Chasm Flight (Exploration III): inner half of steps 4..8 collapsed into the abyss!
 		if is_chasm_flight and s >= 4 and s <= 8:
 			# Narrow 1.15m ledge clinging to the outer East wall (x in [1.55 .. 2.70])
 			_add_visual_box(Vector3(2.125, step_y, step_z), Vector3(1.15, step_h, STEP_RUN + 0.02), _floor_dark_mat)
@@ -327,8 +350,8 @@ func _build_flight(k: int) -> void:
 				_add_visual_box(Vector3(1.42, step_top_y - 0.06, step_z), Vector3(0.45, 0.03, 0.03), _metal_mat)
 			continue
 
-		# Flight 8 Step 6: Exploration II gouged step!
-		if k == 8 and s == 6:
+		# First Encounter Flight Step 6: Exploration II gouged step!
+		if k == FLOOR_FIRST_ENCOUNTER and s == 6:
 			_add_visual_box(Vector3(lane_x - 0.55, step_y, step_z), Vector3(1.05, step_h, STEP_RUN + 0.02), _step_mat)
 			_add_visual_box(Vector3(lane_x + 0.65, step_y, step_z), Vector3(0.85, step_h, STEP_RUN + 0.02), _step_mat)
 			_add_visual_box(Vector3(lane_x + 0.08, step_y - 0.07, step_z), Vector3(0.35, step_h - 0.08, STEP_RUN), _floor_dark_mat)
@@ -449,23 +472,23 @@ func _build_sloped_railing(p_top: Vector3, p_bot: Vector3, include_mid_posts: bo
 # Lore Props, Anomalies & Interactive Remnants (Explorations I - IV)
 # ---------------------------------------------------------------------------
 func _build_lore_props_and_anomalies() -> void:
-	# Floor 3: Exploration II Dead Adhesive LED Strip + dark viscous residue
-	var y3 := get_landing_y(3)
-	_add_wall_decal(Vector3(0.35, y3 + 1.35, SOUTH_Z_MAX - 0.02), Vector2(0.85, 0.85), PI, _residue_mat)
-	_add_visual_box(Vector3(0.35, y3 + 1.42, SOUTH_Z_MAX - 0.04), Vector3(0.18, 0.06, 0.03), _metal_mat)
+	# Exploration II Dead Adhesive LED Strip + dark viscous residue (Odd South landing)
+	var y_led := get_landing_y(FLOOR_DEAD_LED)
+	_add_wall_decal(Vector3(0.35, y_led + 1.35, SOUTH_Z_MAX - 0.02), Vector2(0.85, 0.85), PI, _residue_mat)
+	_add_visual_box(Vector3(0.35, y_led + 1.42, SOUTH_Z_MAX - 0.04), Vector3(0.18, 0.06, 0.03), _metal_mat)
 	_add_interactable(
 		"dead_led_f3",
-		Vector3(0.35, y3 + 1.42, SOUTH_Z_MAX - 0.12),
+		Vector3(0.35, y_led + 1.42, SOUTH_Z_MAX - 0.12),
 		Vector3(0.55, 0.55, 0.35),
 		"[E] Examine Dead LED Marker",
 		"EXPLORATION II REMNANT (D-9035)",
 		"An adhesive battery-powered LED marker from Exploration II.\n\nThe housing is crushed and coated in a foul, oily black residue that smells faintly of rusted iron and stagnant basement water.\n\nThe other 99 markers are nowhere to be seen."
 	)
 
-	# Floor 6: Scratched warning & D-9035's dropped field notebook
-	var y6 := get_landing_y(6)
+	# Scratched warning & D-9035's dropped field notebook (Even North landing)
+	var y_note := get_landing_y(FLOOR_NOTE_D9035)
 	_add_wall_decal(
-		Vector3(-0.35, y6 + 1.65, NORTH_Z_MIN + 0.02),
+		Vector3(-0.35, y_note + 1.65, NORTH_Z_MIN + 0.02),
 		Vector2(2.3, 0.55),
 		0.0,
 		TextureFactory.create_stencil_material("DONT LOOK DOWN", true)
@@ -473,18 +496,18 @@ func _build_lore_props_and_anomalies() -> void:
 	var note_mat := StandardMaterial3D.new()
 	note_mat.albedo_color = Color(0.76, 0.72, 0.60)
 	note_mat.roughness = 0.96
-	_add_visual_box(Vector3(-0.85, y6 + 0.03, -3.55), Vector3(0.28, 0.03, 0.36), note_mat)
+	_add_visual_box(Vector3(-0.85, y_note + 0.03, -3.55), Vector3(0.28, 0.03, 0.36), note_mat)
 	_add_interactable(
 		"note_d9035_f6",
-		Vector3(-0.85, y6 + 0.14, -3.55),
+		Vector3(-0.85, y_note + 0.14, -3.55),
 		Vector3(0.55, 0.35, 0.55),
 		"[E] Read Torn Field Log",
 		"TORN FIELD NOTE // D-9035",
 		"\"Counted 14 flights. The crying never gets louder.\nAlways 200 meters down. Always.\n\nI stuck the green lights every landing so I could see behind me.\nWhen I looked up the shaft they were already gone.\n\nIT HAS NO MOUTH. IT DOESN'T BLINK.\""
 	)
 
-	# Floor 10 & 11: Viscous black anomalous residue puddles + wall drips
-	var residue_floors: Array[int] = [10, 11, 15, 20]
+	# Viscous black anomalous residue puddles + wall drips
+	var residue_floors: Array[int] = [FLOOR_MARKERS_CORRUPT, FLOOR_MIMIC_STEPS, FLOOR_REPEAT_ANOMALY, FLOOR_CORNER_AMBUSH]
 	for fl: int in residue_floors:
 		var yf: float = get_landing_y(fl)
 		var is_even_fl: bool = (fl % 2 == 0)
@@ -494,13 +517,13 @@ func _build_lore_props_and_anomalies() -> void:
 		var wz: float = (NORTH_Z_MIN + 0.02) if is_even_fl else (SOUTH_Z_MAX - 0.02)
 		_add_wall_decal(Vector3(-0.9, yf + 1.25, wz), Vector2(1.2, 1.4), 0.0 if is_even_fl else PI, _residue_mat)
 
-	# Floor 12: D-9884's sputtering floodlight & torn silver thermal blanket
-	var y12 := get_landing_y(12)
+	# D-9884's sputtering floodlight & torn silver thermal blanket (Even North landing)
+	var y_gear := get_landing_y(FLOOR_D9884_GEAR)
 	var blanket_mat := StandardMaterial3D.new()
 	blanket_mat.albedo_color = Color(0.62, 0.65, 0.68)
 	blanket_mat.metallic = 0.78
 	blanket_mat.roughness = 0.32
-	_add_visual_box(Vector3(0.95, y12 + 0.02, -3.65), Vector3(0.95, 0.025, 0.72), blanket_mat)
+	_add_visual_box(Vector3(0.95, y_gear + 0.02, -3.65), Vector3(0.95, 0.025, 0.72), blanket_mat)
 
 	# Dropped floodlight body
 	var lamp_body := MeshInstance3D.new()
@@ -510,7 +533,7 @@ func _build_lore_props_and_anomalies() -> void:
 	lcyl.height = 0.34
 	lamp_body.mesh = lcyl
 	lamp_body.material_override = _metal_mat
-	lamp_body.position = Vector3(0.45, y12 + 0.075, -3.35)
+	lamp_body.position = Vector3(0.45, y_gear + 0.075, -3.35)
 	lamp_body.rotation = Vector3(0.0, 0.65, PI * 0.5)
 	add_child(lamp_body)
 
@@ -520,21 +543,21 @@ func _build_lore_props_and_anomalies() -> void:
 	d9884_flashlight.spot_range = 7.5
 	d9884_flashlight.spot_angle = 32.0
 	d9884_flashlight.shadow_enabled = true
-	d9884_flashlight.position = Vector3(0.32, y12 + 0.10, -3.32)
-	d9884_flashlight.basis = Basis.looking_at(Vector3(-2.6, y12 + 0.6, -4.1) - d9884_flashlight.position, Vector3.UP)
+	d9884_flashlight.position = Vector3(0.32, y_gear + 0.10, -3.32)
+	d9884_flashlight.basis = Basis.looking_at(Vector3(-2.6, y_gear + 0.6, -4.1) - d9884_flashlight.position, Vector3.UP)
 	add_child(d9884_flashlight)
 
 	_add_interactable(
 		"d9884_gear_f12",
-		Vector3(0.65, y12 + 0.2, -3.45),
+		Vector3(0.65, y_gear + 0.2, -3.45),
 		Vector3(1.1, 0.55, 1.0),
 		"[E] Inspect D-9884's Equipment",
 		"EXPLORATION III GEAR // D-9884",
 		"A crushed 75-watt Foundation floodlight and torn thermal blanket.\n\nThe lens is cracked inward. Scratched into the aluminum casing with fingernails:\n\n\"IT FOLLOWED ME UP. I HAD TO GO DOWN.\""
 	)
 
-	# Floors 19, 20, 21: Anomalous crimson LED markers already placed ahead of the player!
-	var corrupted_floors: Array[int] = [19, 20, 21]
+	# Anomalous crimson LED markers already placed ahead of the player leading into the chase!
+	var corrupted_floors: Array[int] = [FLOOR_VOICE_ABOVE, FLOOR_CORNER_AMBUSH, FLOOR_CHECKPOINT]
 	for fl: int in corrupted_floors:
 		var yf: float = get_landing_y(fl)
 		var is_n: bool = (fl % 2 == 0)
@@ -542,9 +565,9 @@ func _build_lore_props_and_anomalies() -> void:
 		var cm := spawn_led_marker(Vector3(-0.35 if is_n else 0.35, yf + 1.38, wz), Vector3(0, 0, 1 if is_n else -1), true)
 		corrupted_markers.append(cm)
 
-	# Floor 26 Finale: D-9884's blinking red camcorder near the shattered abyss edge
-	var y26 := get_landing_y(TOTAL_FLIGHTS)
-	var cam_pos := Vector3(-0.35, y26 + 0.09, -3.45)
+	# Finale: D-9884's blinking red camcorder near the shattered abyss edge
+	var y_end := get_landing_y(TOTAL_FLIGHTS)
+	var cam_pos := Vector3(-0.35, y_end + 0.09, -3.45)
 	_add_visual_box(cam_pos, Vector3(0.18, 0.14, 0.28), _metal_mat)
 	var cam_led_mat := StandardMaterial3D.new()
 	cam_led_mat.albedo_color = Color(1.0, 0.1, 0.1)

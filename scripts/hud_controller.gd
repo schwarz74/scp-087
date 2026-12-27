@@ -242,11 +242,13 @@ func update_telemetry(elapsed_sec: float, floor_num: int, depth_m: float, marker
 	_time_label.text = "UNIT: D-9914 // CAM-04   %02d:%02d:%02d" % [hrs, mins, secs]
 
 	# Anomalous HUD glitches on deep floors
-	if floor_num == 15:
-		_floor_label.text = "FLOOR: 14?   DEPTH: 43.0m [ERR]"
-	elif floor_num >= 19 and floor_num < 26:
+	if floor_num == StairwellBuilder.FLOOR_REPEAT_ANOMALY:
+		var fake_fl := StairwellBuilder.FLOOR_REPEAT_ANOMALY - 1
+		var fake_depth := float(fake_fl) * StairwellBuilder.FLIGHT_DROP
+		_floor_label.text = "FLOOR: %02d?   DEPTH: %.1fm [ERR]" % [fake_fl, fake_depth]
+	elif floor_num >= StairwellBuilder.FLOOR_VOICE_ABOVE and floor_num < StairwellBuilder.TOTAL_FLIGHTS:
 		_floor_label.text = "FLOOR: 087   DEPTH: ???.?m"
-	elif floor_num >= 26:
+	elif floor_num >= StairwellBuilder.TOTAL_FLIGHTS:
 		_floor_label.text = "FLOOR: ---   SIGNAL CRITICAL"
 	else:
 		_floor_label.text = "FLOOR: %02d    DEPTH: %.1fm" % [floor_num, maxf(depth_m, 0.0)]
@@ -981,13 +983,13 @@ func _build_caught_screen() -> void:
 	v.add_child(t)
 
 	var sub := Label.new()
-	sub.text = "SCP-087-1 OVERTOOK SUBJECT D-9914 DURING PURSUIT.\nSPRINT AND DO NOT STOP UNTIL FLOOR 26."
+	sub.text = "SCP-087-1 OVERTOOK SUBJECT D-9914 DURING PURSUIT.\nSPRINT AND DO NOT STOP UNTIL FLOOR %d." % StairwellBuilder.TOTAL_FLIGHTS
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 15)
 	sub.add_theme_color_override("font_color", Color(0.84, 0.84, 0.82))
 	v.add_child(sub)
 
-	v.add_child(_make_button("[ RETRY FROM FLOOR 22 CHECKPOINT ]", func(): retry_checkpoint_requested.emit(), 340.0))
+	v.add_child(_make_button("[ RETRY FROM FLOOR %d CHECKPOINT ]" % StairwellBuilder.FLOOR_CHASE_START, func(): retry_checkpoint_requested.emit(), 340.0))
 	v.add_child(_make_button("[ RETURN TO TITLE ]", func(): return_to_title_requested.emit(), 340.0))
 
 
@@ -1026,7 +1028,7 @@ func _build_ending_screen() -> void:
 	lore.add_theme_font_size_override("font_size", 14)
 	lore.add_theme_color_override("font_color", Color(0.84, 0.87, 0.83))
 	lore.text = (
-		"VIDEO & AUDIO FEED FROM SUBJECT D-9914 TERMINATED AT LANDING 26.\n"
+		"VIDEO & AUDIO FEED FROM SUBJECT D-9914 TERMINATED AT LANDING %d.\n" % StairwellBuilder.TOTAL_FLIGHTS
 		+ "NO RECOVERY ATTEMPT AUTHORIZED.\n\n"
 		+ "ADDENDUM 087-01:\n"
 		+ "Over a period of two weeks following Exploration IV, several members of campus staff and students reported hearing knocking at a variable rate of 1–2 seconds per knock coming from inside SCP-087. The doorway leading to SCP-087 has been fitted with 6 centimeters of industrial foam padding. All reports of knocking have ceased.\n\n"

@@ -8,7 +8,7 @@ A short (~8–10 minute) retro first-person horror walking simulator built in **
 
 You are **D-9914**, deployed on **Exploration IV** into SCP-087—an unlit concrete platform stairwell on a university campus whose darkness mysteriously absorbs light beyond roughly 1.5 flights.
 
-Equipped with a 75-watt Foundation floodlight, a VHS body-cam, 12 adhesive LED markers, and a one-way radio link to Control, you must descend 26 curated flights while encountering remnants of Explorations I–III, the persistent sound of a crying child echoing from 200 meters below, and **SCP-087-1**—the pale, pupil-less, nostril-less, mouthless floating face watching from the dark.
+Equipped with a 75-watt Foundation floodlight, a VHS body-cam, 12 adhesive LED markers, and a one-way radio link to Control, you must descend 46 curated flights while encountering remnants of Explorations I–III, the persistent sound of a crying child echoing from 200 meters below, and **SCP-087-1**—the pale, pupil-less, nostril-less, mouthless floating face watching from the dark.
 
 ---
 
@@ -17,7 +17,7 @@ Equipped with a 75-watt Foundation floodlight, a VHS body-cam, 12 adhesive LED m
 - **Retro PS1 / Found-Footage VHS Visuals:** Custom full-screen CRT/VHS post-processing shader with low-res pixelation, 4×4 Bayer ordered dithering, color quantization, scanlines, chromatic aberration, and glitch tearing during encounters (configurable in Pause menu: High / Subtle / Off).
 - **Oppressive Darkness & Volumetric Fog:** Pitch-black exponential depth fog paired with Godot 4.8 volumetric fog and drifting dust motes so your handheld 75W floodlight beam slices visibly through the stagnant stairwell air.
 - **Immersive Horror Soundscape & Voiced Radio Comms:** Built-in PCM audio synthesizer and custom reverb/abyss/radio audio buses generating layered dark ambient horror music, continuous walkie-talkie static ambience that intensifies with depth, dynamic heartbeat, echoing concrete footsteps, distant formant-synthesized child crying, heavy abyssal knocking, radio squelches, and multiple jumpscare stingers—paired with neural TTS radio voicelines for Control.
-- **Tightly Paced ~10-Minute Narrative Arc:** 26 switchback flights featuring interactive remnants from Explorations I–III (D-9035's dead LED markers & torn field log, the gouged step, viscous dark residue, D-9884's sputtering flashlight, the collapsed Flight 17 stair chasm), escalating psychological scares, and a high-intensity pursuit climax leading into **Document 087-IV**.
+- **Tightly Paced ~10-Minute Narrative Arc:** 46 switchback flights with quiet buffer landings between beats, featuring interactive remnants from Explorations I–III (D-9035's dead LED markers & torn field log, the gouged step, viscous dark residue, D-9884's sputtering flashlight, the collapsed Flight 37 stair chasm), escalating psychological scares, and a high-intensity pursuit climax leading into **Document 087-IV**.
 
 ---
 
@@ -61,7 +61,7 @@ Equipped with a 75-watt Foundation floodlight, a VHS body-cam, 12 adhesive LED m
 │   └── entity_face.gdshader     # Organic micro-tremor & eerie chiaroscuro glow for SCP-087-1
 └── scripts/
     ├── game_manager.gd          # Game state machine, title camera & post-FX coordinator
-    ├── stairwell_builder.gd     # 26-flight switchback stairwell, smooth stair colliders & lore props
+    ├── stairwell_builder.gd     # 46-flight switchback stairwell, smooth stair colliders & lore props
     ├── player_controller.gd     # FPS movement, headbob, stamina, flashlight flicker & LED markers
     ├── scp087_1_entity.gd       # Sculpted 3D floating face & watch/lunge/peek/flash/pursuit AI
     ├── horror_director.gd       # Curated Exploration IV story timeline, radio comms & jumpscares
