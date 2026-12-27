@@ -424,7 +424,11 @@ func _build_sloped_railing(p_top: Vector3, p_bot: Vector3, include_mid_posts: bo
 		add_child(rail)
 
 	# Support posts
-	var post_ts: Array[float] = [0.0, 0.33, 0.66, 1.0] if include_mid_posts else [0.0, 1.0]
+	var post_ts: Array[float]
+	if include_mid_posts:
+		post_ts = [0.0, 0.33, 0.66, 1.0]
+	else:
+		post_ts = [0.0, 1.0]
 	for t: float in post_ts:
 		var pp: Vector3 = p_top.lerp(p_bot, t)
 		_add_visual_box(Vector3(pp.x, pp.y + 0.52, pp.z), Vector3(0.055, 1.04, 0.055), _metal_mat)
