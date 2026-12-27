@@ -35,6 +35,8 @@ func setup(p_player: PlayerController, p_stairwell: StairwellBuilder, p_entity: 
 		player.player_stepped.connect(_on_player_stepped)
 	if not entity.caught_player.is_connected(_on_entity_caught_player):
 		entity.caught_player.connect(_on_entity_caught_player)
+	if not audio.radio_transmission_started.is_connected(_on_radio_transmission_started):
+		audio.radio_transmission_started.connect(_on_radio_transmission_started)
 
 
 func start_exploration() -> void:
@@ -50,6 +52,7 @@ func start_exploration() -> void:
 	_finale_running = false
 	entity.hide_entity()
 
+	audio.set_current_floor(0)
 	audio.start_ambience()
 	audio.set_walkie_static_enabled(true)
 	audio.set_dread(0.08)
@@ -71,10 +74,12 @@ func restart_from_chase_checkpoint() -> void:
 	var spawn := stairwell.get_landing_center(StairwellBuilder.FLOOR_CHECKPOINT) + Vector3(0.0, 0.15, 0.0)
 	player.reset_state(spawn, 0.0) # Face North toward Flight 41 -> 42
 	player.controls_enabled = true
+	current_floor = StairwellBuilder.FLOOR_CHECKPOINT
+	audio.set_current_floor(current_floor)
 	audio.start_ambience()
 	audio.set_walkie_static_enabled(true)
 	audio.set_dread(0.75)
-	_send_radio("checkpoint_retry", "CONTROL", "SIGNAL RECOVERED — D-9914, KEEP MOVING DOWN! DON'T LET IT CATCH YOU!", 4.5)
+	_send_radio("checkpoint_retry", "CONTROL", "SIGNAL RECOVERED — D-9914, KEEP MOVING DOWN! DON'T LET IT CATCH YOU!", 4.5, AudioManager.RadioPriority.URGENT)
 
 
 func stop_all() -> void:
@@ -115,6 +120,7 @@ func _process(delta: float) -> void:
 		return
 
 	current_floor = stairwell.get_floor_for_y(player.global_position.y)
+	audio.set_current_floor(current_floor)
 	if current_floor > deepest_floor:
 		deepest_floor = current_floor
 		_on_reached_new_floor(deepest_floor)
@@ -170,7 +176,7 @@ func _on_reached_new_floor(fl: int) -> void:
 		StairwellBuilder.FLOOR_SHAFT_GLIMPSE:
 			_trigger_f5_shaft_glimpse()
 		StairwellBuilder.FLOOR_NOTE_D9035:
-			_send_radio("floor_06", "CONTROL", "Landing 16. Check the concrete near the stencil — D-9035 dropped something here.", 5.0)
+			_send_radio("floor_06", "CONTROL", "Landing 16. Check the concrete near the stencil — D-9035 dropped something here.", 5.0, AudioManager.RadioPriority.NORMAL, StairwellBuilder.FLOOR_NOTE_D9035 + 1)
 		StairwellBuilder.FLOOR_FLICKER_DREAD:
 			audio.set_dread(0.42)
 			player.trigger_flicker(1.4)
@@ -182,9 +188,9 @@ func _on_reached_new_floor(fl: int) -> void:
 			_send_radio("floor_10", "CONTROL", "D-9914, your placed LED beacons just dropped off our monitor. The walls here are coated in that residue.", 5.8)
 		StairwellBuilder.FLOOR_MIMIC_STEPS:
 			_mimic_steps_enabled = true
-			_send_radio("floor_11", "CONTROL", "Did you just stop walking? I heard another set of footsteps behind you...", 5.0)
+			_send_radio("floor_11", "CONTROL", "Did you just stop walking? I heard another set of footsteps behind you...", 5.0, AudioManager.RadioPriority.NORMAL, StairwellBuilder.FLOOR_D9884_GEAR)
 		StairwellBuilder.FLOOR_D9884_GEAR:
-			_send_radio("floor_12", "CONTROL", "That light on the floor—that's D-9884's floodlight from Exploration III. Inspect it.", 5.5)
+			_send_radio("floor_12", "CONTROL", "That light on the floor—that's D-9884's floodlight from Exploration III. Inspect it.", 5.5, AudioManager.RadioPriority.NORMAL, StairwellBuilder.FLOOR_D9884_GEAR + 1)
 		StairwellBuilder.FLOOR_BEHIND_FALLBACK:
 			_mimic_steps_enabled = false
 			if not _triggered.has("f12_scare_done"):
@@ -193,15 +199,15 @@ func _on_reached_new_floor(fl: int) -> void:
 			audio.set_crying(false)
 			audio.play_2d("static_burst", &"Radio", -4.0)
 			postfx_pulse.emit(0.45, 0.0, 0.15, 0.55)
-			_send_radio("floor_15", "CONTROL", "Hold on... that wall says 32 again. And the crying just stopped completely. Stay alert.", 5.8)
+			_send_radio("floor_15", "CONTROL", "Hold on... that wall says 32 again. And the crying just stopped completely. Stay alert.", 5.8, AudioManager.RadioPriority.NORMAL, StairwellBuilder.FLOOR_CHASM - 1)
 		StairwellBuilder.FLOOR_BLACKOUT_PEEK:
 			_trigger_f16_blackout_railing_peek()
 		StairwellBuilder.FLOOR_CHASM:
-			_send_radio("floor_17", "CONTROL", "WATCH YOUR STEP! Part of the stairs ahead is sheared off into the void — hug the outer concrete wall!", 6.2)
+			_send_radio("floor_17", "CONTROL", "WATCH YOUR STEP! Part of the stairs ahead is sheared off into the void — hug the outer concrete wall!", 6.2, AudioManager.RadioPriority.URGENT)
 		StairwellBuilder.FLOOR_VOICE_ABOVE:
 			audio.play_2d("static_burst", &"Radio", -3.0)
 			postfx_pulse.emit(0.55, 0.12, 0.2, 0.6)
-			_send_radio("floor_19", "CONTROL", "—nine-nine-one-four—[STATIC]—the voice—it's NOT coming from below—it's ABOVE—", 5.5)
+			_send_radio("floor_19", "CONTROL", "—nine-nine-one-four—[STATIC]—the voice—it's NOT coming from below—it's ABOVE—", 5.5, AudioManager.RadioPriority.URGENT)
 			# Play eerie distorted child sob directly ABOVE the player!
 			await get_tree().create_timer(2.4).timeout
 			if active:
@@ -276,7 +282,7 @@ func _execute_f8_lunge() -> void:
 		return
 	player.set_forced_blackout(false)
 	player.trigger_flicker(1.6)
-	_send_radio("floor_08_encounter", "CONTROL", "GOD—WE SAW IT ON FEED! A pale face—no pupils, no mouth! D-9914, don't run back, the door stays sealed. Keep descending!", 6.8)
+	_send_radio("floor_08_encounter", "CONTROL", "GOD—WE SAW IT ON FEED! A pale face—no pupils, no mouth! D-9914, don't run back, the door stays sealed. Keep descending!", 6.8, AudioManager.RadioPriority.URGENT)
 
 
 func _trigger_behind_you_scare() -> void:
@@ -296,7 +302,7 @@ func _trigger_behind_you_scare() -> void:
 
 	audio.play_3d("breathing_close", behind_pos, &"Master", 2.0)
 	audio.set_dread(0.78)
-	_send_radio("floor_12_behind", "CONTROL", "D-9914—DON'T MOVE—IT'S RIGHT BEHIND YOU!!", 2.8)
+	_send_radio("floor_12_behind", "CONTROL", "D-9914—DON'T MOVE—IT'S RIGHT BEHIND YOU!!", 2.8, AudioManager.RadioPriority.URGENT)
 	_active_watcher = "f12_behind"
 	_watcher_timer = 0.0
 
@@ -372,7 +378,7 @@ func _trigger_f22_chase() -> void:
 	audio.play_2d("static_burst", &"Radio", 0.0)
 	postfx_pulse.emit(0.85, 0.22, 0.20, 1.0)
 	player.trigger_flicker(12.0)
-	_send_radio("floor_22_chase", "CONTROL", "ABORT! ABORT! IT'S COMING DOWN THE SHAFT — WE SEE D-9884'S BEACON AT FLOOR 46 — RUN!!", 6.5)
+	_send_radio("floor_22_chase", "CONTROL", "ABORT! ABORT! IT'S COMING DOWN THE SHAFT — WE SEE D-9884'S BEACON AT FLOOR 46 — RUN!!", 6.5, AudioManager.RadioPriority.URGENT)
 
 	# Spawn SCP-087-1 two floors above and begin relentless pursuit down the stairwell!
 	var start_pos := stairwell.get_landing_center(StairwellBuilder.FLOOR_CHASE_START - 2) + Vector3(0.0, 1.5, 0.0)
@@ -426,7 +432,7 @@ func _recover_from_chasm_fall() -> void:
 	var safe := stairwell.get_landing_center(StairwellBuilder.FLOOR_CHASM) + Vector3(0.0, 0.2, 0.0)
 	player.global_position = safe
 	player.velocity = Vector3.ZERO
-	_send_radio("floor_17_fall", "CONTROL", "You nearly went over the ledge! Hug the outer wall to cross Flight 37!", 4.0)
+	_send_radio("floor_17_fall", "CONTROL", "You nearly went over the ledge! Hug the outer wall to cross Flight 37!", 4.0, AudioManager.RadioPriority.URGENT)
 
 
 func _on_player_stepped(world_pos: Vector3, _is_wet: bool) -> void:
@@ -456,7 +462,16 @@ func _on_entity_caught_player() -> void:
 	player_caught.emit()
 
 
-func _send_radio(line_id: String, speaker: String, text: String, duration: float) -> void:
-	var voice_dur := audio.play_radio_voice(line_id)
-	var display_dur := maxf(duration, voice_dur + 0.55) if voice_dur > 0.0 else duration
-	radio_message.emit(speaker, text, display_dur)
+func _on_radio_transmission_started(speaker: String, text: String, duration: float) -> void:
+	radio_message.emit(speaker, text, duration)
+
+
+func _send_radio(
+	line_id: String,
+	speaker: String,
+	text: String,
+	duration: float,
+	priority: AudioManager.RadioPriority = AudioManager.RadioPriority.NORMAL,
+	stale_after_floor: int = -1
+) -> void:
+	audio.enqueue_radio_transmission(line_id, speaker, text, duration, priority, stale_after_floor)

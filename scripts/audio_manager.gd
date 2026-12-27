@@ -1,6 +1,13 @@
 class_name AudioManager
 extends Node
 
+enum RadioPriority { NORMAL, URGENT }
+
+signal radio_transmission_started(speaker: String, text: String, duration: float)
+
+const RADIO_PTT_DELAY_SEC: float = 0.16
+const RADIO_QUEUE_GAP_SEC: float = 0.65
+
 const VOICE_LINE_IDS: Array[String] = [
 	"intro",
 	"floor_01",
@@ -45,8 +52,14 @@ var _crying_volume_db: float = -10.0
 var _walkie_static_enabled: bool = false
 var _radio_tx_active: bool = false
 var _radio_tx_boost: float = 0.0
-var _radio_seq_id: int = 0
 var _radio_paused: bool = false
+var _radio_busy: bool = false
+var _radio_active_line_id: String = ""
+var _radio_current_floor: int = 0
+var _radio_queue: Array[Dictionary] = []
+var _radio_start_delay: float = 0.0
+var _radio_gap_timer: float = 0.0
+var _pending_voice_stream: AudioStream = null
 
 var _player_ref: Node3D = null
 
@@ -167,38 +180,103 @@ func set_walkie_static_enabled(enabled: bool) -> void:
 		_walkie_static.stop()
 
 
-func play_radio_voice(line_id: String) -> float:
-	_radio_seq_id += 1
-	var seq := _radio_seq_id
+func set_current_floor(floor_idx: int) -> void:
+	_radio_current_floor = floor_idx
+
+
+func enqueue_radio_transmission(
+	line_id: String,
+	speaker: String,
+	text: String,
+	fallback_duration: float,
+	priority: RadioPriority = RadioPriority.NORMAL,
+	stale_after_floor: int = -1
+) -> void:
+	var entry := {
+		"line_id": line_id,
+		"speaker": speaker,
+		"text": text,
+		"fallback_duration": fallback_duration,
+		"stale_after_floor": stale_after_floor,
+	}
+
+	if priority == RadioPriority.URGENT:
+		_radio_queue.clear()
+		_start_radio_entry(entry)
+		return
+
+	if not _radio_busy:
+		_start_radio_entry(entry)
+		return
+
+	# Avoid queueing duplicate copies of the same line
+	if _radio_active_line_id == line_id:
+		return
+	for queued: Dictionary in _radio_queue:
+		if String(queued.get("line_id", "")) == line_id:
+			return
+	_radio_queue.append(entry)
+
+
+func _start_radio_entry(entry: Dictionary) -> void:
+	var line_id := String(entry.get("line_id", ""))
+	var speaker := String(entry.get("speaker", "CONTROL"))
+	var text := String(entry.get("text", ""))
+	var fallback_duration := float(entry.get("fallback_duration", 4.5))
+
 	_radio_voice_player.stop()
 	_radio_voice_player.stream_paused = false
+	_pending_voice_stream = null
+	_radio_start_delay = 0.0
+	_radio_gap_timer = 0.0
+	_radio_busy = true
 	_radio_tx_active = true
+	_radio_active_line_id = line_id
 
 	play_2d("radio_start", &"Radio", -2.5)
 
 	var stream: AudioStream = _voice_streams.get(line_id, null)
-	if stream == null:
-		get_tree().create_timer(0.35).timeout.connect(func():
-			if seq == _radio_seq_id:
-				_radio_tx_active = false
-		)
-		return 0.0
+	var display_dur := fallback_duration
+	if stream != null:
+		display_dur = maxf(fallback_duration, stream.get_length() + RADIO_PTT_DELAY_SEC + 0.75)
+		_pending_voice_stream = stream
+		_radio_start_delay = RADIO_PTT_DELAY_SEC
+	else:
+		_radio_tx_active = false
+		_radio_gap_timer = clampf(fallback_duration, 1.0, 5.0)
 
-	var voice_len := stream.get_length()
-	get_tree().create_timer(0.16).timeout.connect(func():
-		if seq != _radio_seq_id:
-			return
-		_radio_voice_player.stream = stream
-		_radio_voice_player.play()
-		if _radio_paused:
-			_radio_voice_player.stream_paused = true
-	)
-	return voice_len + 0.36
+	radio_transmission_started.emit(speaker, text, display_dur)
+
+
+func _pump_radio_queue() -> void:
+	while not _radio_queue.is_empty():
+		var next_entry: Dictionary = _radio_queue.pop_front()
+		var stale_fl := int(next_entry.get("stale_after_floor", -1))
+		if stale_fl >= 0 and _radio_current_floor > stale_fl:
+			continue
+		_start_radio_entry(next_entry)
+		return
+
+	_radio_busy = false
+	_radio_active_line_id = ""
+
+
+func get_radio_queue_size() -> int:
+	return _radio_queue.size()
+
+
+func is_radio_busy() -> bool:
+	return _radio_busy
 
 
 func stop_radio_voice() -> void:
-	_radio_seq_id += 1
+	_radio_queue.clear()
+	_radio_busy = false
 	_radio_tx_active = false
+	_radio_active_line_id = ""
+	_radio_start_delay = 0.0
+	_radio_gap_timer = 0.0
+	_pending_voice_stream = null
 	if _radio_voice_player != null:
 		_radio_voice_player.stop()
 		_radio_voice_player.stream_paused = false
@@ -224,7 +302,14 @@ func _on_radio_voice_finished() -> void:
 	if not _radio_tx_active:
 		return
 	_radio_tx_active = false
+	_radio_active_line_id = ""
+	_radio_start_delay = 0.0
+	_pending_voice_stream = null
 	play_2d("radio_end", &"Radio", -3.5)
+	if _radio_queue.is_empty():
+		_radio_busy = false
+	else:
+		_radio_gap_timer = RADIO_QUEUE_GAP_SEC
 
 
 func set_dread(level: float) -> void:
@@ -267,6 +352,19 @@ func _process(delta: float) -> void:
 		_walkie_static.volume_db = idle_static_db + _radio_tx_boost * 5.0
 	else:
 		_walkie_static.volume_db = -60.0
+
+	# Radio PTT start delay & inter-transmission queue gap (pauses cleanly when game is paused)
+	if not _radio_paused:
+		if _radio_start_delay > 0.0:
+			_radio_start_delay -= delta
+			if _radio_start_delay <= 0.0 and _pending_voice_stream != null:
+				_radio_voice_player.stream = _pending_voice_stream
+				_pending_voice_stream = null
+				_radio_voice_player.play()
+		elif _radio_gap_timer > 0.0:
+			_radio_gap_timer -= delta
+			if _radio_gap_timer <= 0.0:
+				_pump_radio_queue()
 
 	# Dynamic cardiac pulse when dread >= 0.30
 	if _dread_level >= 0.30:
