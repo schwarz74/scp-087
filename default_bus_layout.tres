@@ -1,0 +1,76 @@
+[gd_resource type="AudioBusLayout" format=3]
+
+[sub_resource type="AudioEffectReverb" id="AudioEffectReverb_stairwell"]
+room_size = 0.88
+damping = 0.55
+spread = 0.85
+hipass = 0.12
+dry = 0.72
+wet = 0.42
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_abyss"]
+cutoff_hz = 1350.0
+resonance = 0.65
+
+[sub_resource type="AudioEffectReverb" id="AudioEffectReverb_abyss"]
+room_size = 0.96
+damping = 0.35
+spread = 1.0
+dry = 0.35
+wet = 0.78
+
+[sub_resource type="AudioEffectBandPassFilter" id="AudioEffectBandPassFilter_radio"]
+cutoff_hz = 1750.0
+resonance = 1.4
+
+[sub_resource type="AudioEffectDistortion" id="AudioEffectDistortion_radio"]
+mode = 1
+drive = 0.28
+
+[sub_resource type="AudioEffectLimiter" id="AudioEffectLimiter_master"]
+ceiling_db = -1.0
+threshold_db = -3.0
+
+[resource]
+bus/0/effect/0/effect = SubResource("AudioEffectLimiter_master")
+bus/0/effect/0/enabled = true
+bus/1/name = &"Ambient"
+bus/1/solo = false
+bus/1/mute = false
+bus/1/bypass_fx = false
+bus/1/volume_db = -2.0
+bus/1/send = &"Master"
+bus/2/name = &"Stairwell"
+bus/2/solo = false
+bus/2/mute = false
+bus/2/bypass_fx = false
+bus/2/volume_db = 0.0
+bus/2/send = &"Master"
+bus/2/effect/0/effect = SubResource("AudioEffectReverb_stairwell")
+bus/2/effect/0/enabled = true
+bus/3/name = &"Abyss"
+bus/3/solo = false
+bus/3/mute = false
+bus/3/bypass_fx = false
+bus/3/volume_db = -1.5
+bus/3/send = &"Master"
+bus/3/effect/0/effect = SubResource("AudioEffectLowPassFilter_abyss")
+bus/3/effect/0/enabled = true
+bus/3/effect/1/effect = SubResource("AudioEffectReverb_abyss")
+bus/3/effect/1/enabled = true
+bus/4/name = &"Radio"
+bus/4/solo = false
+bus/4/mute = false
+bus/4/bypass_fx = false
+bus/4/volume_db = -1.0
+bus/4/send = &"Master"
+bus/4/effect/0/effect = SubResource("AudioEffectBandPassFilter_radio")
+bus/4/effect/0/enabled = true
+bus/4/effect/1/effect = SubResource("AudioEffectDistortion_radio")
+bus/4/effect/1/enabled = true
+bus/5/name = &"Scares"
+bus/5/solo = false
+bus/5/mute = false
+bus/5/bypass_fx = false
+bus/5/volume_db = 1.0
+bus/5/send = &"Master"

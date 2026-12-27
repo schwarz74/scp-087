@@ -1,0 +1,208 @@
+class_name GameManager
+extends Node3D
+
+enum GameState { TITLE, PLAYING, INSPECTING, PAUSED, CAUGHT, ENDING }
+
+@onready var stairwell: StairwellBuilder = $Stairwell
+@onready var player: PlayerController = $Player
+@onready var entity: SCP087Entity = $SCP087_1
+@onready var audio_manager: AudioManager = $AudioManager
+@onready var director: HorrorDirector = $HorrorDirector
+@onready var postfx_rect: ColorRect = $PostFXLayer/RetroCRT
+@onready var hud: HUDController = $HUDLayer/HUD
+
+var state: GameState = GameState.TITLE
+var _elapsed_time: float = 0.0
+var _title_orbit_t: float = 0.0
+var _active_inspect_id: String = ""
+
+var _postfx_mat: ShaderMaterial
+var _fx_glitch: float = 0.0
+var _fx_red: float = 0.0
+var _fx_static: float = 0.0
+var _fx_decay: float = 2.0
+
+
+func _ready() -> void:
+	_postfx_mat = postfx_rect.material as ShaderMaterial
+	stairwell.build_stairwell()
+
+	player.audio_manager = audio_manager
+	player.stairwell = stairwell
+	audio_manager.bind_player(player)
+	director.setup(player, stairwell, entity, audio_manager)
+
+	# Wire signals
+	player.prompt_changed.connect(hud.set_prompt)
+	player.interact_requested.connect(_on_player_interacted)
+
+	director.radio_message.connect(hud.show_radio_message)
+	director.postfx_pulse.connect(_on_postfx_pulse)
+	director.finale_completed.connect(_on_finale_completed)
+	director.player_caught.connect(_on_player_caught)
+
+	hud.start_game_requested.connect(_start_new_run)
+	hud.resume_requested.connect(_resume_from_pause)
+	hud.restart_requested.connect(_start_new_run)
+	hud.retry_checkpoint_requested.connect(_retry_chase_checkpoint)
+	hud.return_to_title_requested.connect(_enter_title_state)
+	hud.quit_requested.connect(func(): get_tree().quit())
+	hud.inspect_closed.connect(_close_inspect)
+	hud.sensitivity_changed.connect(func(v: float): player.mouse_sensitivity = v)
+	hud.volume_changed.connect(_on_volume_changed)
+	hud.retro_strength_changed.connect(_on_retro_strength_changed)
+
+	_enter_title_state()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause_game"):
+		if state == GameState.PLAYING:
+			_enter_pause()
+		elif state == GameState.PAUSED:
+			_resume_from_pause()
+		elif state == GameState.INSPECTING:
+			_close_inspect()
+	elif event.is_action_pressed("interact") and state == GameState.INSPECTING:
+		_close_inspect()
+
+
+func _process(delta: float) -> void:
+	# Decay post-processing horror glitch pulses smoothly
+	if _postfx_mat:
+		_fx_glitch = move_toward(_fx_glitch, 0.0, delta * _fx_decay)
+		_fx_red = move_toward(_fx_red, 0.0, delta * _fx_decay * 0.8)
+		_fx_static = move_toward(_fx_static, 0.0, delta * _fx_decay * 0.9)
+		_postfx_mat.set_shader_parameter("glitch_intensity", _fx_glitch)
+		_postfx_mat.set_shader_parameter("red_tint", _fx_red)
+		_postfx_mat.set_shader_parameter("static_noise", _fx_static)
+
+	if state == GameState.TITLE:
+		# Moody atmospheric camera sway peering down the dark stairwell from Floor 0
+		_title_orbit_t += delta
+		player.global_position = Vector3(sin(_title_orbit_t * 0.25) * 0.45, 0.05, -3.2)
+		player.rotation = Vector3(0.0, PI + sin(_title_orbit_t * 0.18) * 0.14, 0.0)
+		player.head.rotation = Vector3(-0.34 + sin(_title_orbit_t * 0.31) * 0.04, 0.0, 0.0)
+
+	elif state == GameState.PLAYING:
+		_elapsed_time += delta
+		var depth_m := maxf(0.0, -player.global_position.y)
+		hud.update_telemetry(
+			_elapsed_time,
+			director.current_floor,
+			depth_m,
+			player.markers_left,
+			player.flashlight_on and not player.forced_blackout,
+			player.stamina
+		)
+
+
+func _enter_title_state() -> void:
+	state = GameState.TITLE
+	director.stop_all()
+	player.controls_enabled = false
+	player.reset_state(Vector3(0.0, 0.05, -3.2), PI)
+	player.flashlight_on = true
+	player.set_forced_blackout(false, true)
+	audio_manager.start_ambience()
+	audio_manager.set_dread(0.12)
+	audio_manager.set_crying(false)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	hud.show_title()
+
+
+func _start_new_run() -> void:
+	stairwell.build_stairwell()
+	_elapsed_time = 0.0
+	_fx_glitch = 0.0
+	_fx_red = 0.0
+	_fx_static = 0.0
+	player.reset_state(Vector3(0.0, 0.08, -3.55), PI)
+	player.controls_enabled = true
+	state = GameState.PLAYING
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	hud.show_gameplay()
+	director.start_exploration()
+
+
+func _retry_chase_checkpoint() -> void:
+	_fx_glitch = 0.0
+	_fx_red = 0.0
+	_fx_static = 0.0
+	state = GameState.PLAYING
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	hud.show_gameplay()
+	director.restart_from_chase_checkpoint()
+
+
+func _enter_pause() -> void:
+	state = GameState.PAUSED
+	player.controls_enabled = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	hud.show_pause()
+
+
+func _resume_from_pause() -> void:
+	state = GameState.PLAYING
+	hud.hide_pause()
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	player.controls_enabled = true
+
+
+func _on_player_interacted(inter: Interactable) -> void:
+	if state != GameState.PLAYING:
+		return
+	state = GameState.INSPECTING
+	_active_inspect_id = inter.interact_id
+	player.controls_enabled = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	hud.show_inspect(inter.inspect_title, inter.inspect_body)
+	director.on_interactable_inspected(inter)
+
+
+func _close_inspect() -> void:
+	if state != GameState.INSPECTING:
+		return
+	var closed_id := _active_inspect_id
+	_active_inspect_id = ""
+	hud.hide_inspect()
+	state = GameState.PLAYING
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	player.controls_enabled = true
+	director.on_inspect_closed(closed_id)
+
+
+func _on_postfx_pulse(glitch: float, red_tint: float, static_burst: float, duration: float) -> void:
+	_fx_glitch = maxf(_fx_glitch, glitch)
+	_fx_red = maxf(_fx_red, red_tint)
+	_fx_static = maxf(_fx_static, static_burst)
+	_fx_decay = 1.0 / maxf(duration, 0.15)
+
+
+func _on_player_caught() -> void:
+	state = GameState.CAUGHT
+	player.controls_enabled = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	hud.show_caught()
+
+
+func _on_finale_completed() -> void:
+	state = GameState.ENDING
+	player.controls_enabled = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	hud.show_ending(
+		_elapsed_time,
+		director.deepest_floor,
+		director.anomalies_logged,
+		player.markers_placed_count
+	)
+
+
+func _on_volume_changed(val: float) -> void:
+	var db := linear_to_db(maxf(val, 0.001)) if val > 0.001 else -80.0
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Master"), db)
+
+
+func _on_retro_strength_changed(strength: float) -> void:
+	if _postfx_mat:
+		_postfx_mat.set_shader_parameter("retro_strength", strength)

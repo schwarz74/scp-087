@@ -1,0 +1,92 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/game_manager.gd" id="1_gm"]
+[ext_resource type="Script" path="res://scripts/stairwell_builder.gd" id="2_stairwell"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://scenes/scp087_1.tscn" id="4_entity"]
+[ext_resource type="Script" path="res://scripts/audio_manager.gd" id="5_audio"]
+[ext_resource type="Script" path="res://scripts/horror_director.gd" id="6_director"]
+[ext_resource type="Shader" path="res://shaders/retro_crt.gdshader" id="7_crt"]
+[ext_resource type="Script" path="res://scripts/hud_controller.gd" id="8_hud"]
+
+[sub_resource type="Environment" id="Environment_scp087"]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.012, 0.015, 0.018, 1)
+ambient_light_energy = 0.08
+tonemap_mode = 2
+tonemap_exposure = 1.05
+glow_enabled = true
+glow_intensity = 0.45
+glow_strength = 0.85
+glow_bloom = 0.12
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.01, 0.012, 0.015, 1)
+fog_light_energy = 0.15
+fog_density = 0.155
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.068
+volumetric_fog_albedo = Color(0.22, 0.25, 0.26, 1)
+volumetric_fog_emission = Color(0, 0, 0, 1)
+volumetric_fog_anisotropy = 0.65
+volumetric_fog_length = 26.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_retro"]
+shader = ExtResource("7_crt")
+shader_parameter/retro_strength = 1.0
+shader_parameter/target_resolution = Vector2(480, 270)
+shader_parameter/color_levels = 24.0
+shader_parameter/dither_strength = 0.65
+shader_parameter/scanline_strength = 0.14
+shader_parameter/grain_strength = 0.055
+shader_parameter/vignette_strength = 0.75
+shader_parameter/aberration = 0.0018
+shader_parameter/glitch_intensity = 0.0
+shader_parameter/red_tint = 0.0
+shader_parameter/static_noise = 0.0
+shader_parameter/blackout = 0.0
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_gm")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_scp087")
+
+[node name="Stairwell" type="Node3D" parent="."]
+script = ExtResource("2_stairwell")
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+
+[node name="SCP087_1" parent="." instance=ExtResource("4_entity")]
+
+[node name="AudioManager" type="Node" parent="."]
+script = ExtResource("5_audio")
+
+[node name="HorrorDirector" type="Node" parent="."]
+script = ExtResource("6_director")
+
+[node name="PostFXLayer" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="RetroCRT" type="ColorRect" parent="PostFXLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_retro")
+
+[node name="HUDLayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="HUD" type="Control" parent="HUDLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("8_hud")
