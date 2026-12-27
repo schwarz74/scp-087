@@ -33,7 +33,7 @@ Equipped with a 75-watt Foundation floodlight, a VHS body-cam, 12 adhesive LED m
 | `F` | Toggle 75W floodlight |
 | `Q` | Stick green adhesive LED marker on walls |
 | `E` | Inspect lore objects / close inspection note |
-| `Esc` | Pause & settings (sensitivity, volume, retro filter) |
+| `Esc` | Pause & Settings menu (master volume, fullscreen/windowed, sensitivity, retro filter, rebindable keybinds with Restore Defaults) |
 
 ---
 

@@ -12,6 +12,7 @@ enum GameState { TITLE, PLAYING, INSPECTING, PAUSED, CAUGHT, ENDING }
 @onready var hud: HUDController = $HUDLayer/HUD
 
 var state: GameState = GameState.TITLE
+var settings_manager: SettingsManager = SettingsManager.new()
 var _elapsed_time: float = 0.0
 var _title_orbit_t: float = 0.0
 var _active_inspect_id: String = ""
@@ -25,12 +26,17 @@ var _fx_decay: float = 2.0
 
 func _ready() -> void:
 	_postfx_mat = postfx_rect.material as ShaderMaterial
+	settings_manager.initialize()
+	player.mouse_sensitivity = settings_manager.mouse_sensitivity
+	_apply_retro_strength(settings_manager.get_retro_strength())
+
 	stairwell.build_stairwell()
 
 	player.audio_manager = audio_manager
 	player.stairwell = stairwell
 	audio_manager.bind_player(player)
 	director.setup(player, stairwell, entity, audio_manager)
+	hud.bind_settings(settings_manager)
 
 	# Wire signals
 	player.prompt_changed.connect(hud.set_prompt)
@@ -48,19 +54,26 @@ func _ready() -> void:
 	hud.return_to_title_requested.connect(_enter_title_state)
 	hud.quit_requested.connect(func(): get_tree().quit())
 	hud.inspect_closed.connect(_close_inspect)
-	hud.sensitivity_changed.connect(func(v: float): player.mouse_sensitivity = v)
+	hud.sensitivity_changed.connect(_on_sensitivity_changed)
 	hud.volume_changed.connect(_on_volume_changed)
-	hud.retro_strength_changed.connect(_on_retro_strength_changed)
+	hud.fullscreen_changed.connect(_on_fullscreen_changed)
+	hud.retro_mode_changed.connect(_on_retro_mode_changed)
+	hud.keybind_rebound.connect(_on_keybind_rebound)
+	hud.keybinds_restore_requested.connect(_on_keybinds_restore_requested)
 
 	_enter_title_state()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud.is_listening_for_keybind():
+		return
 	if state == GameState.PLAYING and event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	if event.is_action_pressed("pause_game"):
-		if state == GameState.PLAYING:
+		if hud.is_settings_open():
+			hud.close_settings()
+		elif state == GameState.PLAYING:
 			_enter_pause()
 		elif state == GameState.PAUSED:
 			_resume_from_pause()
@@ -201,11 +214,32 @@ func _on_finale_completed() -> void:
 	)
 
 
+func _on_sensitivity_changed(val: float) -> void:
+	player.mouse_sensitivity = val
+	settings_manager.set_mouse_sensitivity(val)
+
+
 func _on_volume_changed(val: float) -> void:
-	var db := linear_to_db(maxf(val, 0.001)) if val > 0.001 else -80.0
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Master"), db)
+	settings_manager.set_master_volume(val)
 
 
-func _on_retro_strength_changed(strength: float) -> void:
+func _on_fullscreen_changed(enabled: bool) -> void:
+	settings_manager.set_fullscreen(enabled)
+
+
+func _on_retro_mode_changed(mode_idx: int) -> void:
+	settings_manager.set_retro_mode(mode_idx)
+	_apply_retro_strength(settings_manager.get_retro_strength())
+
+
+func _apply_retro_strength(strength: float) -> void:
 	if _postfx_mat:
 		_postfx_mat.set_shader_parameter("retro_strength", strength)
+
+
+func _on_keybind_rebound(action: StringName, event: InputEvent) -> void:
+	settings_manager.rebind_action(action, event)
+
+
+func _on_keybinds_restore_requested() -> void:
+	settings_manager.restore_default_keybinds()
