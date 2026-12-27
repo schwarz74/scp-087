@@ -16,9 +16,8 @@ Equipped with a 75-watt Foundation floodlight, a VHS body-cam, 12 adhesive LED m
 
 - **Retro PS1 / Found-Footage VHS Visuals:** Custom full-screen CRT/VHS post-processing shader with low-res pixelation, 4×4 Bayer ordered dithering, color quantization, scanlines, chromatic aberration, and glitch tearing during encounters (configurable in Pause menu: High / Subtle / Off).
 - **Oppressive Darkness & Volumetric Fog:** Pitch-black exponential depth fog paired with Godot 4.8 volumetric fog and drifting dust motes so your handheld 75W floodlight beam slices visibly through the stagnant stairwell air.
-- **100% Procedural Horror Soundscape:** Built-in PCM audio synthesizer and custom reverb/abyss/radio audio buses generating layered dark ambient horror music, dynamic heartbeat, echoing concrete footsteps, distant formant-synthesized child crying, heavy abyssal knocking, radio squelches, and multiple jumpscare stingers.
+- **Immersive Horror Soundscape & Voiced Radio Comms:** Built-in PCM audio synthesizer and custom reverb/abyss/radio audio buses generating layered dark ambient horror music, continuous walkie-talkie static ambience that intensifies with depth, dynamic heartbeat, echoing concrete footsteps, distant formant-synthesized child crying, heavy abyssal knocking, radio squelches, and multiple jumpscare stingers—paired with neural TTS radio voicelines for Control.
 - **Tightly Paced ~10-Minute Narrative Arc:** 26 switchback flights featuring interactive remnants from Explorations I–III (D-9035's dead LED markers & torn field log, the gouged step, viscous dark residue, D-9884's sputtering flashlight, the collapsed Flight 17 stair chasm), escalating psychological scares, and a high-intensity pursuit climax leading into **Document 087-IV**.
-- **Zero External Asset Dependencies:** All textures, 3D geometry, shaders, and audio streams are generated cleanly inside the Godot project.
 
 ---
 
@@ -51,6 +50,8 @@ Equipped with a 75-watt Foundation floodlight, a VHS body-cam, 12 adhesive LED m
 ```text
 ├── project.godot
 ├── default_bus_layout.tres      # Master, Ambient, Stairwell, Abyss, Radio & Scares audio buses
+├── audio/
+│   └── voices/                  # Walkie-talkie processed TTS voicelines for Control radio transmissions
 ├── scenes/
 │   ├── main.tscn                # Root scene (WorldEnvironment, Stairwell, Player, Entity, Director, PostFX, HUD)
 │   ├── player.tscn              # First-person CharacterBody3D + handheld dual-beam flashlight

@@ -60,6 +60,7 @@ var _settings_return_target: String = "title"
 var _listening_action: StringName = &""
 
 var _radio_timer: float = 0.0
+var _radio_paused: bool = false
 var _rec_blink: float = 0.0
 var _hint_timer: float = 0.0
 
@@ -130,7 +131,7 @@ func _process(delta: float) -> void:
 	if _rec_label:
 		_rec_label.text = "● REC" if fmod(_rec_blink, 1.0) < 0.55 else "  REC"
 
-	if _radio_timer > 0.0:
+	if _radio_timer > 0.0 and not _radio_paused:
 		_radio_timer -= delta
 		if _radio_timer <= 0.0 and _radio_panel:
 			_radio_panel.visible = false
@@ -270,6 +271,16 @@ func show_radio_message(speaker: String, text: String, duration: float) -> void:
 	_radio_label.text = "[color=#d84a42][b][%s][/b][/color]  %s" % [speaker, text]
 	_radio_panel.visible = true
 	_radio_timer = duration
+
+
+func clear_radio_message() -> void:
+	_radio_timer = 0.0
+	if _radio_panel:
+		_radio_panel.visible = false
+
+
+func set_radio_paused(paused: bool) -> void:
+	_radio_paused = paused
 
 
 func sync_settings_ui() -> void:

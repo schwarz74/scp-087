@@ -51,6 +51,7 @@ func start_exploration() -> void:
 	entity.hide_entity()
 
 	audio.start_ambience()
+	audio.set_walkie_static_enabled(true)
 	audio.set_dread(0.08)
 	audio.set_crying(false)
 
@@ -71,8 +72,9 @@ func restart_from_chase_checkpoint() -> void:
 	player.reset_state(spawn, 0.0) # Face North toward Flight 21 -> 22
 	player.controls_enabled = true
 	audio.start_ambience()
+	audio.set_walkie_static_enabled(true)
 	audio.set_dread(0.75)
-	_send_radio("CONTROL", "SIGNAL RECOVERED — D-9914, KEEP MOVING DOWN! DON'T LET IT CATCH YOU!", 4.5)
+	_send_radio("checkpoint_retry", "CONTROL", "SIGNAL RECOVERED — D-9914, KEEP MOVING DOWN! DON'T LET IT CATCH YOU!", 4.5)
 
 
 func stop_all() -> void:
@@ -81,6 +83,8 @@ func stop_all() -> void:
 	_active_watcher = ""
 	entity.hide_entity()
 	audio.set_crying(false)
+	audio.stop_radio_voice()
+	audio.set_walkie_static_enabled(false)
 
 
 func on_interactable_inspected(inter: Interactable) -> void:
@@ -89,12 +93,12 @@ func on_interactable_inspected(inter: Interactable) -> void:
 			if not _triggered.has("log_f3"):
 				_triggered["log_f3"] = true
 				anomalies_logged += 1
-				_send_radio("CONTROL", "D-9035 deployed 100 of those LEDs in Exploration II. Only one left... and covered in residue. Logged.", 5.5)
+				_send_radio("log_f3", "CONTROL", "D-9035 deployed 100 of those LEDs in Exploration II. Only one left... and covered in residue. Logged.", 5.5)
 		"note_d9035_f6":
 			if not _triggered.has("log_f6"):
 				_triggered["log_f6"] = true
 				anomalies_logged += 1
-				_send_radio("CONTROL", "Disregard D-9035's panic notes. He went catatonic upon extraction. Keep moving down.", 5.0)
+				_send_radio("log_f6", "CONTROL", "Disregard D-9035's panic notes. He went catatonic upon extraction. Keep moving down.", 5.0)
 		"d9884_gear_f12":
 			if not _triggered.has("log_f12"):
 				_triggered["log_f12"] = true
@@ -154,19 +158,19 @@ func _on_reached_new_floor(fl: int) -> void:
 
 	match fl:
 		1:
-			_send_radio("CONTROL", "Wait—your 75-watt lamp isn't penetrating past ten steps. The darkness is absorbing the light. Proceed carefully.", 5.8)
+			_send_radio("floor_01", "CONTROL", "Wait—your 75-watt lamp isn't penetrating past ten steps. The darkness is absorbing the light. Proceed carefully.", 5.8)
 		2:
 			audio.set_crying(true, -11.5)
 			await get_tree().create_timer(1.2).timeout
 			if active:
 				audio.trigger_crying_now(-9.5)
-				_send_radio("CONTROL", "D-9914, hold. Do you hear that? Sounds like a child crying... roughly 200 meters down.", 5.8)
+				_send_radio("floor_02", "CONTROL", "D-9914, hold. Do you hear that? Sounds like a child crying... roughly 200 meters down.", 5.8)
 		4:
-			_send_radio("CONTROL", "Strange. Our acoustic telemetry reads dead flat on our end. Only your headset mic picks up the crying. Keep descending.", 6.0)
+			_send_radio("floor_04", "CONTROL", "Strange. Our acoustic telemetry reads dead flat on our end. Only your headset mic picks up the crying. Keep descending.", 6.0)
 		5:
 			_trigger_f5_shaft_glimpse()
 		6:
-			_send_radio("CONTROL", "Landing 06. Check the concrete near the stencil — D-9035 dropped something here.", 5.0)
+			_send_radio("floor_06", "CONTROL", "Landing 06. Check the concrete near the stencil — D-9035 dropped something here.", 5.0)
 		7:
 			audio.set_dread(0.42)
 			player.trigger_flicker(1.4)
@@ -175,12 +179,12 @@ func _on_reached_new_floor(fl: int) -> void:
 		10:
 			stairwell.corrupt_all_player_markers()
 			audio.play_2d("static_burst", &"Radio", -5.0)
-			_send_radio("CONTROL", "D-9914, your placed LED beacons just dropped off our monitor. The walls here are coated in that residue.", 5.8)
+			_send_radio("floor_10", "CONTROL", "D-9914, your placed LED beacons just dropped off our monitor. The walls here are coated in that residue.", 5.8)
 		11:
 			_mimic_steps_enabled = true
-			_send_radio("CONTROL", "Did you just stop walking? I heard another set of footsteps behind you...", 5.0)
+			_send_radio("floor_11", "CONTROL", "Did you just stop walking? I heard another set of footsteps behind you...", 5.0)
 		12:
-			_send_radio("CONTROL", "That light on the floor—that's D-9884's floodlight from Exploration III. Inspect it.", 5.5)
+			_send_radio("floor_12", "CONTROL", "That light on the floor—that's D-9884's floodlight from Exploration III. Inspect it.", 5.5)
 		13:
 			_mimic_steps_enabled = false
 			if not _triggered.has("f12_scare_done"):
@@ -189,15 +193,15 @@ func _on_reached_new_floor(fl: int) -> void:
 			audio.set_crying(false)
 			audio.play_2d("static_burst", &"Radio", -4.0)
 			postfx_pulse.emit(0.45, 0.0, 0.15, 0.55)
-			_send_radio("CONTROL", "Hold on... that wall says 14 again. And the crying just stopped completely. Stay alert.", 5.8)
+			_send_radio("floor_15", "CONTROL", "Hold on... that wall says 14 again. And the crying just stopped completely. Stay alert.", 5.8)
 		16:
 			_trigger_f16_blackout_railing_peek()
 		17:
-			_send_radio("CONTROL", "WATCH YOUR STEP! Part of the stairs ahead is sheared off into the void — hug the outer concrete wall!", 6.2)
+			_send_radio("floor_17", "CONTROL", "WATCH YOUR STEP! Part of the stairs ahead is sheared off into the void — hug the outer concrete wall!", 6.2)
 		19:
 			audio.play_2d("static_burst", &"Radio", -3.0)
 			postfx_pulse.emit(0.55, 0.12, 0.2, 0.6)
-			_send_radio("CONTROL", "—nine-nine-one-four—[STATIC]—the voice—it's NOT coming from below—it's ABOVE—", 5.5)
+			_send_radio("floor_19", "CONTROL", "—nine-nine-one-four—[STATIC]—the voice—it's NOT coming from below—it's ABOVE—", 5.5)
 			# Play eerie distorted child sob directly ABOVE the player!
 			await get_tree().create_timer(2.4).timeout
 			if active:
@@ -220,7 +224,7 @@ func _run_intro_sequence() -> void:
 	await get_tree().create_timer(1.1).timeout
 	if not active:
 		return
-	_send_radio("CONTROL", "D-9914, steel door is electro-locked. Audio and body-cam live. Descend SCP-087 and log all anomalies.", 6.5)
+	_send_radio("intro", "CONTROL", "D-9914, steel door is electro-locked. Audio and body-cam live. Descend SCP-087 and log all anomalies.", 6.5)
 
 
 func _trigger_f5_shaft_glimpse() -> void:
@@ -271,7 +275,7 @@ func _execute_f8_lunge() -> void:
 		return
 	player.set_forced_blackout(false)
 	player.trigger_flicker(1.6)
-	_send_radio("CONTROL", "GOD—WE SAW IT ON FEED! A pale face—no pupils, no mouth! D-9914, don't run back, the door stays sealed. Keep descending!", 6.8)
+	_send_radio("floor_08_encounter", "CONTROL", "GOD—WE SAW IT ON FEED! A pale face—no pupils, no mouth! D-9914, don't run back, the door stays sealed. Keep descending!", 6.8)
 
 
 func _trigger_behind_you_scare() -> void:
@@ -291,7 +295,7 @@ func _trigger_behind_you_scare() -> void:
 
 	audio.play_3d("breathing_close", behind_pos, &"Master", 2.0)
 	audio.set_dread(0.78)
-	_send_radio("CONTROL", "D-9914—DON'T MOVE—IT'S RIGHT BEHIND YOU!!", 2.8)
+	_send_radio("floor_12_behind", "CONTROL", "D-9914—DON'T MOVE—IT'S RIGHT BEHIND YOU!!", 2.8)
 	_active_watcher = "f12_behind"
 	_watcher_timer = 0.0
 
@@ -367,7 +371,7 @@ func _trigger_f22_chase() -> void:
 	audio.play_2d("static_burst", &"Radio", 0.0)
 	postfx_pulse.emit(0.85, 0.22, 0.20, 1.0)
 	player.trigger_flicker(12.0)
-	_send_radio("CONTROL", "ABORT! ABORT! IT'S COMING DOWN THE SHAFT — WE SEE D-9884'S BEACON AT FLOOR 26 — RUN!!", 6.5)
+	_send_radio("floor_22_chase", "CONTROL", "ABORT! ABORT! IT'S COMING DOWN THE SHAFT — WE SEE D-9884'S BEACON AT FLOOR 26 — RUN!!", 6.5)
 
 	# Spawn SCP-087-1 two floors above and begin relentless pursuit down the stairwell!
 	var start_pos := stairwell.get_landing_center(20) + Vector3(0.0, 1.5, 0.0)
@@ -421,7 +425,7 @@ func _recover_from_chasm_fall() -> void:
 	var safe := stairwell.get_landing_center(17) + Vector3(0.0, 0.2, 0.0)
 	player.global_position = safe
 	player.velocity = Vector3.ZERO
-	_send_radio("CONTROL", "You nearly went over the ledge! Hug the outer wall to cross Flight 17!", 4.0)
+	_send_radio("floor_17_fall", "CONTROL", "You nearly went over the ledge! Hug the outer wall to cross Flight 17!", 4.0)
 
 
 func _on_player_stepped(world_pos: Vector3, _is_wet: bool) -> void:
@@ -451,6 +455,7 @@ func _on_entity_caught_player() -> void:
 	player_caught.emit()
 
 
-func _send_radio(speaker: String, text: String, duration: float) -> void:
-	audio.play_2d("radio_start", &"Radio", -3.0)
-	radio_message.emit(speaker, text, duration)
+func _send_radio(line_id: String, speaker: String, text: String, duration: float) -> void:
+	var voice_dur := audio.play_radio_voice(line_id)
+	var display_dur := maxf(duration, voice_dur + 0.55) if voice_dur > 0.0 else duration
+	radio_message.emit(speaker, text, display_dur)

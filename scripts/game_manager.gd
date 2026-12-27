@@ -121,8 +121,13 @@ func _enter_title_state() -> void:
 	player.flashlight_on = true
 	player.set_forced_blackout(false, true)
 	audio_manager.start_ambience()
+	audio_manager.set_walkie_static_enabled(false)
+	audio_manager.stop_radio_voice()
+	audio_manager.set_radio_paused(false)
 	audio_manager.set_dread(0.12)
 	audio_manager.set_crying(false)
+	hud.clear_radio_message()
+	hud.set_radio_paused(false)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	hud.show_title()
 
@@ -133,6 +138,9 @@ func _start_new_run() -> void:
 	_fx_glitch = 0.0
 	_fx_red = 0.0
 	_fx_static = 0.0
+	audio_manager.set_radio_paused(false)
+	hud.clear_radio_message()
+	hud.set_radio_paused(false)
 	player.reset_state(Vector3(0.0, 0.08, -3.55), PI)
 	player.controls_enabled = true
 	state = GameState.PLAYING
@@ -145,6 +153,9 @@ func _retry_chase_checkpoint() -> void:
 	_fx_glitch = 0.0
 	_fx_red = 0.0
 	_fx_static = 0.0
+	audio_manager.set_radio_paused(false)
+	hud.clear_radio_message()
+	hud.set_radio_paused(false)
 	state = GameState.PLAYING
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	hud.show_gameplay()
@@ -154,6 +165,8 @@ func _retry_chase_checkpoint() -> void:
 func _enter_pause() -> void:
 	state = GameState.PAUSED
 	player.controls_enabled = false
+	audio_manager.set_radio_paused(true)
+	hud.set_radio_paused(true)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	hud.show_pause()
 
@@ -161,6 +174,8 @@ func _enter_pause() -> void:
 func _resume_from_pause() -> void:
 	state = GameState.PLAYING
 	hud.hide_pause()
+	audio_manager.set_radio_paused(false)
+	hud.set_radio_paused(false)
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	player.controls_enabled = true
 
@@ -198,6 +213,9 @@ func _on_postfx_pulse(glitch: float, red_tint: float, static_burst: float, durat
 func _on_player_caught() -> void:
 	state = GameState.CAUGHT
 	player.controls_enabled = false
+	audio_manager.stop_radio_voice()
+	audio_manager.set_walkie_static_enabled(false)
+	hud.clear_radio_message()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	hud.show_caught()
 
@@ -205,6 +223,9 @@ func _on_player_caught() -> void:
 func _on_finale_completed() -> void:
 	state = GameState.ENDING
 	player.controls_enabled = false
+	audio_manager.stop_radio_voice()
+	audio_manager.set_walkie_static_enabled(false)
+	hud.clear_radio_message()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	hud.show_ending(
 		_elapsed_time,

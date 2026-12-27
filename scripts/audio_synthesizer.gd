@@ -474,25 +474,97 @@ static func make_marker_snap() -> AudioStreamWAV:
 
 
 static func make_radio_squelch(is_start: bool = true) -> AudioStreamWAV:
-	var dur := 0.24 if is_start else 0.16
+	var dur := 0.24 if is_start else 0.22
 	var n := int(dur * SAMPLE_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7404 if is_start else 7405
+	var hp_prev := 0.0
+	var lp := 0.0
 	for i in range(n):
 		var t := float(i) / float(SAMPLE_RATE)
-		var burst := rng.randf_range(-1.0, 1.0) * 0.42 * exp(-t * 14.0)
+		var white := rng.randf_range(-1.0, 1.0)
+		lp += 0.38 * (white - lp)
+		var hiss := lp - hp_prev * 0.65
+		hp_prev = lp
+
+		var env := exp(-t * 13.0) if is_start else (minf(t / 0.012, 1.0) * exp(-t * 15.0))
+		var burst := hiss * 0.55 * env
+		var click := (sin(TAU * 2200.0 * t) * 0.35 + white * 0.45) * exp(-t * 140.0)
 		var beep := 0.0
-		if is_start and t > 0.05 and t < 0.13:
-			beep = sin(TAU * 1480.0 * t) * 0.28
-		elif not is_start and t < 0.07:
-			beep = sin(TAU * 980.0 * t) * 0.24
-		out[i] = clampf((burst + beep) * 0.72, -0.95, 0.95)
+		if is_start and t > 0.045 and t < 0.125:
+			var bt := (t - 0.045) / 0.08
+			beep = sin(TAU * 1480.0 * t) * sin(bt * PI) * 0.26
+		elif not is_start and t > 0.015 and t < 0.075:
+			var bt2 := (t - 0.015) / 0.06
+			beep = sin(TAU * 960.0 * t) * sin(bt2 * PI) * 0.22
+		out[i] = clampf((burst + click * 0.55 + beep) * 0.78, -0.95, 0.95)
 
 	_fade_edges(out, 4.0)
 	return _pack_wav(out, false)
+
+
+# ---------------------------------------------------------------------------
+# 7. Walkie-Talkie Ambient Background Static (12s seamless loop)
+# ---------------------------------------------------------------------------
+static func make_walkie_talkie_static_loop() -> AudioStreamWAV:
+	var dur := 12.0
+	var n := int(dur * SAMPLE_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8744
+
+	var f_hum1: float = roundf(60.0 * dur) / dur
+	var f_hum2: float = roundf(180.0 * dur) / dur
+	var f_carrier: float = roundf(1040.0 * dur) / dur
+
+	var lp1 := 0.0
+	var lp2 := 0.0
+	var hp_prev := 0.0
+	var crackle_env := 0.0
+
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		# Slow organic UHF signal drift (integer cycles over 12.0s for seamless looping)
+		var drift1 := 0.5 + 0.5 * sin(TAU * (1.0 / dur) * t + 0.4)
+		var drift2 := 0.5 + 0.5 * sin(TAU * (3.0 / dur) * t + 1.9)
+		var drift3 := 0.5 + 0.5 * sin(TAU * (5.0 / dur) * t + 0.8)
+
+		# Band-shaped walkie-talkie carrier static
+		var white := rng.randf_range(-1.0, 1.0)
+		lp1 += 0.34 * (white - lp1)
+		var bp := lp1 - hp_prev * 0.72
+		hp_prev = lp1
+		lp2 += 0.09 * (white - lp2)
+
+		var static_bed := bp * (0.28 + 0.16 * drift1 + 0.08 * drift2) + lp2 * 0.10
+
+		# Occasional faint analog radio crackles / micro-pops
+		if rng.randf() < 0.0011:
+			crackle_env = rng.randf_range(0.35, 0.95)
+		crackle_env *= 0.945
+		var crackle := white * crackle_env * (0.25 + 0.25 * drift3)
+
+		# Subtle transceiver power hum & distant open-squelch whistle
+		var hum := sin(TAU * f_hum1 * t) * 0.035 + sin(TAU * f_hum2 * t) * 0.018
+		var carrier := sin(TAU * f_carrier * t) * 0.006 * pow(drift2, 3.0)
+
+		out[i] = clampf(tanh((static_bed + crackle + hum + carrier) * 1.15) * 0.72, -0.92, 0.92)
+
+	# Crossfade loop seam softly over last/first 40ms to guarantee zero click on wrap
+	var seam := int(0.04 * SAMPLE_RATE)
+	for i in range(seam):
+		var a := float(i) / float(seam)
+		var tail_idx := n - seam + i
+		var blended := lerpf(out[tail_idx], out[i], a)
+		out[i] = blended
+		out[tail_idx] = blended
+
+	return _pack_wav(out, true)
 
 
 static func make_abyss_knock() -> AudioStreamWAV:

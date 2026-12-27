@@ -1,12 +1,36 @@
 class_name AudioManager
 extends Node
 
+const VOICE_LINE_IDS: Array[String] = [
+	"intro",
+	"floor_01",
+	"floor_02",
+	"log_f3",
+	"floor_04",
+	"floor_06",
+	"log_f6",
+	"floor_08_encounter",
+	"floor_10",
+	"floor_11",
+	"floor_12",
+	"floor_12_behind",
+	"floor_15",
+	"floor_17",
+	"floor_17_fall",
+	"floor_19",
+	"floor_22_chase",
+	"checkpoint_retry",
+]
+
 var _streams: Dictionary = {}
+var _voice_streams: Dictionary = {}
 var _footsteps: Array[AudioStreamWAV] = []
 var _crying_clips: Array[AudioStreamWAV] = []
 
 var _ambient_base: AudioStreamPlayer
 var _ambient_tension: AudioStreamPlayer
+var _walkie_static: AudioStreamPlayer
+var _radio_voice_player: AudioStreamPlayer
 var _heartbeat_player: AudioStreamPlayer
 var _crying_3d: AudioStreamPlayer3D
 
@@ -18,17 +42,25 @@ var _crying_active: bool = false
 var _crying_timer: float = 4.5
 var _crying_volume_db: float = -10.0
 
+var _walkie_static_enabled: bool = false
+var _radio_tx_active: bool = false
+var _radio_tx_boost: float = 0.0
+var _radio_seq_id: int = 0
+var _radio_paused: bool = false
+
 var _player_ref: Node3D = null
 
 
 func _ready() -> void:
 	_build_streams()
+	_load_voice_streams()
 	_setup_players()
 
 
 func _build_streams() -> void:
 	_streams["ambient_base"] = AudioSynthesizer.make_ambient_music_base()
 	_streams["ambient_tension"] = AudioSynthesizer.make_ambient_tension_layer()
+	_streams["walkie_static"] = AudioSynthesizer.make_walkie_talkie_static_loop()
 	_streams["wet_step"] = AudioSynthesizer.make_wet_footstep()
 	_streams["jumpscare_major"] = AudioSynthesizer.make_jumpscare_major()
 	_streams["jumpscare_screech"] = AudioSynthesizer.make_jumpscare_whisper_screech()
@@ -50,6 +82,20 @@ func _build_streams() -> void:
 		_crying_clips.append(AudioSynthesizer.make_child_crying(i))
 
 
+func _load_voice_streams() -> void:
+	for line_id: String in VOICE_LINE_IDS:
+		var res_path := "res://audio/voices/%s.mp3" % line_id
+		var stream: AudioStream = null
+		if ResourceLoader.exists(res_path):
+			stream = load(res_path) as AudioStream
+		if stream == null and FileAccess.file_exists(res_path):
+			var mp3 := AudioStreamMP3.new()
+			mp3.data = FileAccess.get_file_as_bytes(res_path)
+			stream = mp3
+		if stream != null:
+			_voice_streams[line_id] = stream
+
+
 func _setup_players() -> void:
 	_ambient_base = AudioStreamPlayer.new()
 	_ambient_base.bus = &"Ambient"
@@ -62,6 +108,18 @@ func _setup_players() -> void:
 	_ambient_tension.stream = _streams["ambient_tension"]
 	_ambient_tension.volume_db = -60.0
 	add_child(_ambient_tension)
+
+	_walkie_static = AudioStreamPlayer.new()
+	_walkie_static.bus = &"Radio"
+	_walkie_static.stream = _streams["walkie_static"]
+	_walkie_static.volume_db = -60.0
+	add_child(_walkie_static)
+
+	_radio_voice_player = AudioStreamPlayer.new()
+	_radio_voice_player.bus = &"Radio"
+	_radio_voice_player.volume_db = 1.5
+	_radio_voice_player.finished.connect(_on_radio_voice_finished)
+	add_child(_radio_voice_player)
 
 	_heartbeat_player = AudioStreamPlayer.new()
 	_heartbeat_player.bus = &"Master"
@@ -86,13 +144,87 @@ func start_ambience() -> void:
 		_ambient_base.play()
 	if not _ambient_tension.playing:
 		_ambient_tension.play()
+	if _walkie_static_enabled and not _walkie_static.playing:
+		_walkie_static.play()
 
 
 func stop_ambience() -> void:
 	_ambient_base.stop()
 	_ambient_tension.stop()
+	_walkie_static.stop()
 	_crying_3d.stop()
 	_crying_active = false
+	stop_radio_voice()
+
+
+func set_walkie_static_enabled(enabled: bool) -> void:
+	_walkie_static_enabled = enabled
+	if enabled:
+		if not _walkie_static.playing:
+			_walkie_static.play()
+		_walkie_static.stream_paused = _radio_paused
+	else:
+		_walkie_static.stop()
+
+
+func play_radio_voice(line_id: String) -> float:
+	_radio_seq_id += 1
+	var seq := _radio_seq_id
+	_radio_voice_player.stop()
+	_radio_voice_player.stream_paused = false
+	_radio_tx_active = true
+
+	play_2d("radio_start", &"Radio", -2.5)
+
+	var stream: AudioStream = _voice_streams.get(line_id, null)
+	if stream == null:
+		get_tree().create_timer(0.35).timeout.connect(func():
+			if seq == _radio_seq_id:
+				_radio_tx_active = false
+		)
+		return 0.0
+
+	var voice_len := stream.get_length()
+	get_tree().create_timer(0.16).timeout.connect(func():
+		if seq != _radio_seq_id:
+			return
+		_radio_voice_player.stream = stream
+		_radio_voice_player.play()
+		if _radio_paused:
+			_radio_voice_player.stream_paused = true
+	)
+	return voice_len + 0.36
+
+
+func stop_radio_voice() -> void:
+	_radio_seq_id += 1
+	_radio_tx_active = false
+	if _radio_voice_player != null:
+		_radio_voice_player.stop()
+		_radio_voice_player.stream_paused = false
+
+
+func set_radio_paused(paused: bool) -> void:
+	_radio_paused = paused
+	if _radio_voice_player != null:
+		if paused:
+			if _radio_voice_player.playing:
+				_radio_voice_player.stream_paused = true
+		else:
+			_radio_voice_player.stream_paused = false
+	if _walkie_static != null:
+		if paused:
+			if _walkie_static.playing:
+				_walkie_static.stream_paused = true
+		else:
+			_walkie_static.stream_paused = false
+
+
+func _on_radio_voice_finished() -> void:
+	if not _radio_tx_active:
+		return
+	_radio_tx_active = false
+	play_2d("radio_end", &"Radio", -3.5)
 
 
 func set_dread(level: float) -> void:
@@ -126,6 +258,15 @@ func _process(delta: float) -> void:
 	var tension_db := lerpf(-52.0, -4.0, pow(_dread_level, 0.78))
 	_ambient_base.volume_db = base_db
 	_ambient_tension.volume_db = tension_db
+
+	# Continuous walkie-talkie ambient static: thickens with depth/dread and swells while Control transmits
+	var target_boost := 1.0 if _radio_tx_active else 0.0
+	_radio_tx_boost = move_toward(_radio_tx_boost, target_boost, delta * 7.5)
+	if _walkie_static_enabled:
+		var idle_static_db := lerpf(-23.5, -15.5, _dread_level)
+		_walkie_static.volume_db = idle_static_db + _radio_tx_boost * 5.0
+	else:
+		_walkie_static.volume_db = -60.0
 
 	# Dynamic cardiac pulse when dread >= 0.30
 	if _dread_level >= 0.30:
