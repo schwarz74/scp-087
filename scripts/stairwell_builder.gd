@@ -117,7 +117,7 @@ func get_railing_peek_pos(floor_idx: int) -> Vector3:
 
 
 func get_floor_for_y(y: float) -> int:
-	return clampi(int(round(-y / FLIGHT_DROP)), 0, TOTAL_FLIGHTS)
+	return clampi(int(roundf(-y / FLIGHT_DROP)), 0, TOTAL_FLIGHTS)
 
 
 func is_near_wet_zone(pos: Vector3) -> bool:
@@ -149,13 +149,13 @@ func _build_outer_enclosure() -> void:
 	_add_static_box(Vector3(0.0, top_y, -0.05), Vector3(full_x, 0.5, full_z), _floor_dark_mat)
 
 	# Rusted vertical industrial conduit pipes along the 4 inner corners
-	var pipe_corners := [
+	var pipe_corners: Array[Vector2] = [
 		Vector2(-INNER_HALF_W + 0.14, NORTH_Z_MIN + 0.14),
 		Vector2(INNER_HALF_W - 0.14, NORTH_Z_MIN + 0.14),
 		Vector2(-INNER_HALF_W + 0.14, SOUTH_Z_MAX - 0.14),
 		Vector2(INNER_HALF_W - 0.14, SOUTH_Z_MAX - 0.14),
 	]
-	for pc in pipe_corners:
+	for pc: Vector2 in pipe_corners:
 		var pipe := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
 		cyl.top_radius = 0.055
@@ -378,7 +378,7 @@ func _build_horizontal_railing(p0: Vector3, p1: Vector3) -> void:
 	var dir := (p1 - p0).normalized()
 	var yaw := atan2(dir.x, dir.z)
 
-	for h in [1.02, 0.52]:
+	for h: float in [1.02, 0.52]:
 		var bar := MeshInstance3D.new()
 		var bmesh := BoxMesh.new()
 		bmesh.size = Vector3(0.055, 0.055, length + 0.04)
@@ -389,7 +389,7 @@ func _build_horizontal_railing(p0: Vector3, p1: Vector3) -> void:
 		add_child(bar)
 
 	# Posts at ends
-	for p in [p0, p1]:
+	for p: Vector3 in [p0, p1]:
 		_add_visual_box(Vector3(p.x, p.y + 0.52, p.z), Vector3(0.06, 1.04, 0.06), _metal_mat)
 
 	# Invisible railing collider so player can lean up and peer down safely
@@ -413,7 +413,7 @@ func _build_sloped_railing(p_top: Vector3, p_bot: Vector3, include_mid_posts: bo
 	var rot_x := angle_x if going_south else -angle_x
 
 	# Top & middle sloped rails
-	for h in [1.02, 0.52]:
+	for h: float in [1.02, 0.52]:
 		var rail := MeshInstance3D.new()
 		var bmesh := BoxMesh.new()
 		bmesh.size = Vector3(0.055, 0.055, length)
@@ -424,9 +424,9 @@ func _build_sloped_railing(p_top: Vector3, p_bot: Vector3, include_mid_posts: bo
 		add_child(rail)
 
 	# Support posts
-	var post_ts := [0.0, 0.33, 0.66, 1.0] if include_mid_posts else [0.0, 1.0]
-	for t in post_ts:
-		var pp := p_top.lerp(p_bot, t)
+	var post_ts: Array[float] = [0.0, 0.33, 0.66, 1.0] if include_mid_posts else [0.0, 1.0]
+	for t: float in post_ts:
+		var pp: Vector3 = p_top.lerp(p_bot, t)
 		_add_visual_box(Vector3(pp.x, pp.y + 0.52, pp.z), Vector3(0.055, 1.04, 0.055), _metal_mat)
 
 	# Sloped invisible safety collider along handrail
@@ -480,13 +480,15 @@ func _build_lore_props_and_anomalies() -> void:
 	)
 
 	# Floor 10 & 11: Viscous black anomalous residue puddles + wall drips
-	for fl in [10, 11, 15, 20]:
-		var yf := get_landing_y(fl)
-		var zc := -3.3 if (fl % 2 == 0) else 3.2
+	var residue_floors: Array[int] = [10, 11, 15, 20]
+	for fl: int in residue_floors:
+		var yf: float = get_landing_y(fl)
+		var is_even_fl: bool = (fl % 2 == 0)
+		var zc: float = -3.3 if is_even_fl else 3.2
 		_add_floor_decal(Vector3(0.2, yf + 0.015, zc), Vector2(1.8, 1.8), _residue_mat)
 		wet_zones.append(Vector3(0.2, yf, zc))
-		var wz := (NORTH_Z_MIN + 0.02) if (fl % 2 == 0) else (SOUTH_Z_MAX - 0.02)
-		_add_wall_decal(Vector3(-0.9, yf + 1.25, wz), Vector2(1.2, 1.4), 0.0 if (fl % 2 == 0) else PI, _residue_mat)
+		var wz: float = (NORTH_Z_MIN + 0.02) if is_even_fl else (SOUTH_Z_MAX - 0.02)
+		_add_wall_decal(Vector3(-0.9, yf + 1.25, wz), Vector2(1.2, 1.4), 0.0 if is_even_fl else PI, _residue_mat)
 
 	# Floor 12: D-9884's sputtering floodlight & torn silver thermal blanket
 	var y12 := get_landing_y(12)
@@ -528,10 +530,11 @@ func _build_lore_props_and_anomalies() -> void:
 	)
 
 	# Floors 19, 20, 21: Anomalous crimson LED markers already placed ahead of the player!
-	for fl in [19, 20, 21]:
-		var yf := get_landing_y(fl)
-		var is_n := (fl % 2 == 0)
-		var wz := (NORTH_Z_MIN + 0.05) if is_n else (SOUTH_Z_MAX - 0.05)
+	var corrupted_floors: Array[int] = [19, 20, 21]
+	for fl: int in corrupted_floors:
+		var yf: float = get_landing_y(fl)
+		var is_n: bool = (fl % 2 == 0)
+		var wz: float = (NORTH_Z_MIN + 0.05) if is_n else (SOUTH_Z_MAX - 0.05)
 		var cm := spawn_led_marker(Vector3(-0.35 if is_n else 0.35, yf + 1.38, wz), Vector3(0, 0, 1 if is_n else -1), true)
 		corrupted_markers.append(cm)
 

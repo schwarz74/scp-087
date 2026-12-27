@@ -9,7 +9,7 @@ static func _pack_wav(samples: PackedFloat32Array, loop: bool = false) -> AudioS
 	var bytes := PackedByteArray()
 	bytes.resize(n * 2)
 	for i in range(n):
-		var s := clampi(int(round(clampf(samples[i], -1.0, 1.0) * 32767.0)), -32768, 32767)
+		var s := clampi(int(roundf(clampf(samples[i], -1.0, 1.0) * 32767.0)), -32768, 32767)
 		bytes[i * 2] = s & 0xFF
 		bytes[i * 2 + 1] = (s >> 8) & 0xFF
 
@@ -43,13 +43,13 @@ static func make_ambient_music_base() -> AudioStreamWAV:
 	out.resize(n)
 
 	# All frequencies quantized to integer cycles over 16.0s for a 100% seamless loop
-	var f_sub1 := round(41.2 * dur) / dur       # E1 sub drone
-	var f_sub2 := round(43.65 * dur) / dur      # F1 eerie minor-second beat
-	var f_tri := round(58.27 * dur) / dur       # Bb1 tritone shadow
-	var f_pad1 := round(164.81 * dur) / dur     # E3 ghostly harmonic
-	var f_pad2 := round(174.61 * dur) / dur     # F3 dissonance
-	var f_pad3 := round(246.94 * dur) / dur     # B3 hollow fifth
-	var f_whine := round(466.16 * dur) / dur    # Bb4 distant eerie shimmer
+	var f_sub1: float = roundf(41.2 * dur) / dur       # E1 sub drone
+	var f_sub2: float = roundf(43.65 * dur) / dur      # F1 eerie minor-second beat
+	var f_tri: float = roundf(58.27 * dur) / dur       # Bb1 tritone shadow
+	var f_pad1: float = roundf(164.81 * dur) / dur     # E3 ghostly harmonic
+	var f_pad2: float = roundf(174.61 * dur) / dur     # F3 dissonance
+	var f_pad3: float = roundf(246.94 * dur) / dur     # B3 hollow fifth
+	var f_whine: float = roundf(466.16 * dur) / dur    # Bb4 distant eerie shimmer
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8701
@@ -103,11 +103,11 @@ static func make_ambient_tension_layer() -> AudioStreamWAV:
 	var out := PackedFloat32Array()
 	out.resize(n)
 
-	var f_low := round(36.71 * dur) / dur       # D1 industrial rumble
-	var f_scrape1 := round(110.0 * dur) / dur   # A2
-	var f_scrape2 := round(116.54 * dur) / dur  # Bb2 harsh minor 2nd
-	var f_scrape3 := round(155.56 * dur) / dur  # Eb3 tritone
-	var f_ring := round(622.25 * dur) / dur     # Eb5 metallic horror ring
+	var f_low: float = roundf(36.71 * dur) / dur       # D1 industrial rumble
+	var f_scrape1: float = roundf(110.0 * dur) / dur   # A2
+	var f_scrape2: float = roundf(116.54 * dur) / dur  # Bb2 harsh minor 2nd
+	var f_scrape3: float = roundf(155.56 * dur) / dur  # Eb3 tritone
+	var f_ring: float = roundf(622.25 * dur) / dur     # Eb5 metallic horror ring
 	var pulse_hz := 1.0                         # 60 BPM ominous dread pulse (12 cycles / 12s)
 
 	var rng := RandomNumberGenerator.new()
@@ -503,14 +503,14 @@ static func make_abyss_knock() -> AudioStreamWAV:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7505
-	var knock_times := [0.10, 0.82, 1.54]
+	var knock_times: Array[float] = [0.10, 0.82, 1.54]
 	for i in range(n):
 		var t := float(i) / float(SAMPLE_RATE)
 		var s := 0.0
-		for kt in knock_times:
+		for kt: float in knock_times:
 			if t >= kt:
-				var dt := t - kt
-				var k_env := exp(-dt * 9.5)
+				var dt: float = t - kt
+				var k_env: float = exp(-dt * 9.5)
 				s += (sin(TAU * (92.0 * exp(-dt * 6.0) + 42.0) * dt) * 0.75 + rng.randf_range(-1.0, 1.0) * exp(-dt * 35.0) * 0.35) * k_env
 		out[i] = clampf(tanh(s * 1.35) * 0.85, -0.95, 0.95)
 
